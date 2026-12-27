@@ -2104,9 +2104,9 @@ class ExploreLoopTest {
         return atTheDoor(tag, game, Setup.named("A").start(), words);
     }
 
-    /** Whether the door is left to the person: ranked destructive last, so no run presses it again. */
+    /** Whether the door is left to the person, by its last rank, so no run presses it again. */
     private boolean leftToThePerson() {
-        return events(ExploreEvent.Ranked.class).getLast().tag() == PressTag.DESTRUCTIVE;
+        return events(ExploreEvent.Ranked.class).getLast().tag() == PressTag.LEFT;
     }
 
     @Test
@@ -2210,6 +2210,38 @@ class ExploreLoopTest {
 
             assertEquals(!priced, game.gate.opens(new PressGate.Asked("A", way, way.via(), null, null, null, false)));
         }
+    }
+
+    /** A payment sheet a walk's door opened: the walk makes no other press on it, one that closes it included. */
+    @Test
+    void aWalkMakesNoPressOnThePaymentSheetADoorOpened() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("buyOrTrade").free()));
+        screens.put("SHOP", screen(Setup.named("Shop").from(ref("A", "buyOrTrade")), click("yard").free()));
+        screens.put("YARD", screen(Setup.named("Yard").from(ref("SHOP", "yard"))));
+        ScreenGraph map = ScreenGraph.of(screens);
+        journal().append(new ExploreEvent.Ranked("A", "buyOrTrade", 9, PressTag.DOOR, 0));
+        Game game = new Game();
+        game.near = reads("Buy or trade");
+        toward(map, game, new ExploreGoal("the shop", null), s -> s).run();
+        Edge door = map.edges().stream().filter(e -> e.label().equals("buyOrTrade")).findFirst().orElseThrow();
+        Edge on = map.edges().stream().filter(e -> e.label().equals("yard")).findFirst().orElseThrow();
+        PressGate.Asked next = new PressGate.Asked("SHOP", on, on.via(), null, null, null, false);
+        PressGate.Asked close = new PressGate.Asked("SHOP", on, on.via(), null, null, null, true);
+        game.near = reads("Yard");
+        assertTrue(game.gate.opens(next), "no sheet, so the walk goes on");
+
+        game.near = reads("Buy or trade");
+        assertTrue(game.gate.opens(new PressGate.Asked("A", door, door.via(), null, null, null, false)));
+        game.near = reads("Yard");
+        game.seen.put(null, new ExploreLoop.Look(List.of(new Stop.Text("Choose a payment method",
+                new Rect(0, 0, 9, 9)))));
+
+        assertFalse(game.gate.opens(close));
+        assertFalse(game.gate.opens(next));
+        assertTrue(leftToThePerson());
+        game.seen.clear();
+        assertFalse(game.gate.opens(next), "not before the run went back");
     }
 
     private void noteAsList() {

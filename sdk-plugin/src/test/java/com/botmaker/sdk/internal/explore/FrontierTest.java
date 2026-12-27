@@ -110,6 +110,24 @@ class FrontierTest {
         assertEquals(PressTag.DESTRUCTIVE, Frontier.tagOf("signOut", PressTag.DOOR));
     }
 
+    /** The Reader may tag it a door again, in this run or the next, and a try may be written late: it stays left. */
+    @Test
+    void aDoorLeftToThePersonStaysSo() {
+        Frontier frontier = Frontier.of(List.of(new ExploreEvent.Ranked("A", "buyOrTrade", 3, PressTag.DOOR, 1),
+                new ExploreEvent.Ranked("A", "buyOrTrade", 3, PressTag.LEFT, 2),
+                new ExploreEvent.Tried("A", "buyOrTrade", ExploreLoop.Mode.BEST, Arrival.UNKNOWN, 3)), screen -> 0);
+        Frontier later = Frontier.of(List.copyOf(frontier.saved(9)), screen -> 0);
+
+        for (Frontier one : List.of(frontier, later)) {
+            for (PressTag tag : List.of(PressTag.DOOR, PressTag.SAFE)) {
+                one.take(new ExploreEvent.Ranked("A", "buyOrTrade", 9, tag, 10));
+                assertTrue(one.held("A", "buyOrTrade"), tag.id());
+                assertTrue(one.door("A", "buyOrTrade").isEmpty(), tag.id());
+                assertTrue(one.isEmpty(), tag.id());
+            }
+        }
+    }
+
     /** A door pressed already is a door to the walks after it, of this run and of the next. */
     @Test
     void aDoorIsKnownOnceItWasPressed() {

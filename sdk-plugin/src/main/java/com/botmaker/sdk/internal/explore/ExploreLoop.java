@@ -510,6 +510,12 @@ public final class ExploreLoop {
     private final Set<String> restartedFor = new HashSet<>();
     /** The shop's door pressed last, until another press is made; null: none. */
     private Frontier.Entry opened;
+    /** What the last door opened that is no shop, until the run went back from it; null: nothing. */
+    private BehindDoor behind;
+
+    /** {@code door} opened a payment sheet, or what {@code front} refuses, in the words of {@code why}. */
+    private record BehindDoor(Frontier.Entry door, Guards.Refusal front, String why) {}
+
     /** The presses that met a popup left to the user: each is tried again once. */
     private final Set<String> metPopup = new HashSet<>();
 
@@ -1503,6 +1509,8 @@ public final class ExploreLoop {
         Edge edge = asked.edge();
         // Refused already, and said then.
         if (!asked.closing() && edge != null && refused(edge)) return false;
+        // Before any press on what a door opened, a closing one too: the round after goes back from it.
+        if (behindDoor()) return false;
         String screen = asked.screen() == null ? "unknown" : asked.screen();
         String label = edge != null ? edge.label() : asked.input() == null ? "Back"
                 : asked.closing() ? asked.input().label() : inputName(screen, asked.input());
@@ -1605,11 +1613,11 @@ public final class ExploreLoop {
         return !light.isEmpty() && light.values().stream().allMatch(one -> one <= DARKER);
     }
 
-    /** Leaves {@code door} to the person from now on, by its rank: no press of the run and no walk makes it again. */
+    /** Leaves {@code door} to the person for good, by its rank: no press of this run or a later one makes it again. */
     private void leaveDoor(Frontier.Entry door) {
         opened = null;
         ExploreEvent.Ranked left = new ExploreEvent.Ranked(door.screen(), door.press(), door.rank(),
-                PressTag.DESTRUCTIVE, nowMs.getAsLong());
+                PressTag.LEFT, nowMs.getAsLong());
         emit(left);
         // At once, not with the journal's next read: a walk may be made before it.
         frontier.take(left);
@@ -1617,11 +1625,12 @@ public final class ExploreLoop {
     }
 
     /**
-     * Whether the last door pressed opened a payment sheet, or something that is not the game: the run then goes back,
-     * pressing nothing on it, and the door is left to the person. Asked until another press is made, since a sheet
-     * comes up late. {@code made}: how the run just pressed it, when that is not said yet; else null.
+     * Whether the last door pressed opened a payment sheet, or something that is not the game: the door is then left to
+     * the person, and nothing is pressed until {@link #backFromDoor}. Asked until another press is made, since a sheet
+     * comes up late.
      */
-    private boolean backFromDoor(Mode made) {
+    private boolean behindDoor() {
+        if (behind != null) return true;
         Frontier.Entry door = opened;
         if (door == null) return false;
         Guards.Refusal front = guards.front(play.around(null, null));
@@ -1629,13 +1638,25 @@ public final class ExploreLoop {
                 : Door.paying(play.look(null).texts().stream().map(Stop.Text::text).toList())
                         .map(text -> "It opened a payment sheet: \"" + text + "\".");
         if (why.isEmpty()) return false;
-        // Before the rank that leaves it to the person: a try takes a press out of the frontier.
+        behind = new BehindDoor(door, front, why.get());
+        leaveDoor(door);
+        return true;
+    }
+
+    /**
+     * Whether the last door pressed opened what is no shop ({@link #behindDoor}): the run then goes back, pressing
+     * nothing on it. {@code made}: how the run just pressed the door, when that is not said yet; else null.
+     */
+    private boolean backFromDoor(Mode made) {
+        if (!behindDoor()) return false;
+        Frontier.Entry door = behind.door();
+        Guards.Refusal front = behind.front();
         if (made != null) {
             emit(new ExploreEvent.Tried(door.screen(), door.press(), made, Arrival.UNKNOWN, nowMs.getAsLong()));
         }
         emit(new ExploreEvent.Refused(door.screen(), door.press(), front.refused() ? front.kind() : Guards.Kind.NEVER,
-                why.get() + " The run went back and leaves " + door.press() + " to you.", nowMs.getAsLong()));
-        leaveDoor(door);
+                behind.why() + " The run went back and leaves " + door.press() + " to you.", nowMs.getAsLong()));
+        behind = null;
         lastEdge = null;
         if (!front.refused() || !play.bringBack() || guards.front(play.around(null, null)).refused()) play.restart();
         return true;

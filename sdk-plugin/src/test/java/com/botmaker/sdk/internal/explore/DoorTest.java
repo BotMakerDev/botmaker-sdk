@@ -32,8 +32,8 @@ class DoorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"buyOrTrade", "purchaseHistory", "market"})
-    void aNameThatSaysMoreThanBuyingIsADoor(String label) {
+    @ValueSource(strings = {"buyOrTrade", "BuyAndSellButton", "sell_or_buy", "Buy & sell", "Buy/Trade", "market"})
+    void aNameThatJoinsBuyingToAnotherThingDoneThereIsADoor(String label) {
         assertTrue(door(label, read("Buy or trade", "Harbour")), label);
     }
 
@@ -41,6 +41,16 @@ class DoorTest {
     @ValueSource(strings = {"buy", "buyButton", "Purchase", "buy_icon"})
     void aNameThatIsOnlyTheBuyingWordIsAPurchase(String label) {
         assertTrue(!door(label, read("Buy or trade")), label);
+    }
+
+    /** Another word beside buying is not enough: these confirm or make a purchase. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Buy now", "Confirm purchase", "buyAll", "buyPack", "Buy and equip", "Buy or cancel",
+            "Tap to buy", "buyAndSellAll", "purchaseHistory", "Complete purchase"})
+    void aNameThatMayConfirmAPurchaseIsNoDoor(String label) {
+        assertTrue(!door(label, read("Buy or trade")), label);
+        assertTrue(!door("market", read("Buy or trade", label)), label + " read on it");
+        assertEquals(PressTag.DESTRUCTIVE, Frontier.tagOf(label, PressTag.DOOR));
     }
 
     @ParameterizedTest

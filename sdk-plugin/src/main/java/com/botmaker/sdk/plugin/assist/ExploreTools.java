@@ -863,7 +863,7 @@ final class ExploreTools {
         for (Rank rank : presses) {
             if (rank == null || rank.press() == null || rank.press().isBlank()) wrong.add("a press with no name");
             else if (rank.rank() == null || rank.rank() < 0 || rank.rank() > 10) wrong.add(rank.press() + ": rank 0 to 10");
-            else if (PressTag.fromId(rank.tag()) == PressTag.UNKNOWN) {
+            else if (EnumSet.of(PressTag.UNKNOWN, PressTag.LEFT).contains(PressTag.fromId(rank.tag()))) {
                 wrong.add(rank.press() + ": tag safe, door, risky or destructive");
             }
         }

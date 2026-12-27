@@ -20,6 +20,8 @@ public enum PressTag {
     RISKY("risky", "Risky"),
     /** Cannot be undone: sign out, delete, reset, buy. */
     DESTRUCTIVE("destructive", "Destructive"),
+    /** A {@link #DOOR} the run left to the person: it stays so, whatever tag comes after. The run's own word. */
+    LEFT("left", "Left to you"),
     /** A tag this SDK does not know, read from a journal a newer one wrote: never pressed unattended. */
     @JsonEnumDefaultValue
     UNKNOWN("unknown", "Unknown");

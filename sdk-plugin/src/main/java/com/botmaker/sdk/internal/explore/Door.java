@@ -36,7 +36,7 @@ final class Door {
         if (over) return Optional.of("it is on a window over another screen, where a purchase is confirmed");
         if (!(verdict instanceof Verdict.Free)) return Optional.of("it is not said to be free");
         if (Frontier.denied(label) && !Frontier.mayBeDoor(label)) {
-            return Optional.of("its name says no more than a purchase, or something that cannot be undone");
+            return Optional.of("its name does not say it leads to more than a purchase");
         }
         List<String> read = around.unread() ? List.of()
                 : around.text().stream().map(TextResult::text).filter(text -> text != null && !text.isBlank()).toList();

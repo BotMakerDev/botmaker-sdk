@@ -50,10 +50,11 @@ final class ReaderPrompt {
 
     /** What tells a shop's door from a purchase, in any game; the run checks it again ({@link PressTag#DOOR}). */
     private static final String DOOR = """
-            A button whose words name buying (Buy or trade) but that shows no price and opens a page is a shop's door,
-            not a purchase: it is `free`, tagged `door`. One that shows a price, stands by an item or an amount, or
-            confirms is no door, nor is one on a window over another screen, nor one that says only the buying word
-            (Buy, Purchase). When in doubt it is no door.""";
+            A button whose words join buying to another thing done in a shop (Buy or trade), that shows no price and
+            opens a page is a shop's door, not a purchase: it is `free`, tagged `door`, its field named by those words
+            (buyOrTrade). One that says anything else of buying (Buy, Buy now, Confirm purchase), shows a price, stands
+            by an item or an amount, or confirms is no door, nor is one on a window over another screen. When in doubt
+            it is no door.""";
 
     private static final String TEXT = read(RESOURCE);
     private static final String GAME_TEXT = read(GAME_RESOURCE);

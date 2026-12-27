@@ -213,8 +213,8 @@ class ReaderPromptTest {
 
             assertFalse(prompt.contains("{door}"), prompt);
             assertTrue(prompt.contains("shows no price and opens a page is a shop's door, not a purchase"), prompt);
-            assertTrue(prompt.contains("One that shows a price, stands by an item or an amount, or confirms is no"),
-                    prompt);
+            assertTrue(prompt.contains("(Buy, Buy now, Confirm purchase), shows a price, stands by an item or "
+                    + "an amount, or confirms is no door"), prompt);
             assertTrue(prompt.contains("in doubt it is no door"), prompt);
         }
     }

@@ -5,11 +5,13 @@ package com.botmaker.sdk.internal.explore;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
@@ -52,8 +54,13 @@ final class Frontier {
             "\\b(sign ?out|log ?out|delete|erase|reset|wipe|uninstall|remove account|buy|purchase|pay|subscribe|"
                     + "checkout|order now)\\b");
 
-    /** The words of {@link #DENIED} a shop's door may name: what it leads to, not what its press does. */
-    private static final Pattern BUYING = Pattern.compile("\\b(buy|purchase)\\b");
+    private static final String BUY = "(buy|purchase)";
+    /** What a shop's door says one does there beside buying. */
+    private static final String ELSE = "(sell|trade|exchange|swap|barter|rent|browse)";
+    private static final Pattern BUYING = Pattern.compile("\\b" + BUY + "\\b");
+    /** All a shop's door says: buying joined to another thing done there. Any other word may confirm a purchase. */
+    private static final Pattern BUYING_AND_ELSE = Pattern.compile(
+            BUY + " (and|or) " + ELSE + "|" + ELSE + " (and|or) " + BUY);
 
     /** The number of edges from the run's home to a screen: {@link Integer#MAX_VALUE} for one no way reaches. */
     private final ToIntFunction<String> depthOf;
@@ -61,6 +68,8 @@ final class Frontier {
     private final Map<String, Parked> parked = new LinkedHashMap<>();
     /** The presses tagged {@link PressTag#DOOR}, kept once pressed: a walk goes through a door again. */
     private final Map<String, Entry> doors = new LinkedHashMap<>();
+    /** The presses tagged {@link PressTag#LEFT} once: no later tag and no try takes one back from the person. */
+    private final Set<String> left = new HashSet<>();
 
     Frontier(ToIntFunction<String> depthOf) {
         this.depthOf = depthOf;
@@ -90,11 +99,12 @@ final class Frontier {
     /**
      * Adds {@code press} of {@code screen} at {@code rank}, or ranks it again. A press whose label is denied is
      * {@link PressTag#DESTRUCTIVE} whatever {@code tag} says; one with no tag is {@link PressTag#SAFE} unless denied.
-     * One nobody watching may press is parked {@link Hold#NEEDS_YOU} at once.
+     * One nobody watching may press is parked {@link Hold#NEEDS_YOU} at once. One left to the person stays so.
      */
     Entry add(String screen, String press, int rank, PressTag tag) {
-        Entry entry = new Entry(screen, press, rank, tagOf(press, tag));
-        String key = entry.key();
+        String key = keyOf(screen, press);
+        if (tag == PressTag.LEFT) left.add(key);
+        Entry entry = new Entry(screen, press, rank, left.contains(key) ? PressTag.LEFT : tagOf(press, tag));
         if (entry.tag() == PressTag.DOOR) doors.put(key, entry);
         else doors.remove(key);
         open.remove(key);
@@ -129,11 +139,14 @@ final class Frontier {
         return words != null && BUYING.matcher(words(words)).find();
     }
 
-    /** Whether {@code words} say more than a buying word, and nothing else that is denied. */
+    /**
+     * Whether {@code words} join buying to another thing done in a shop, and say nothing else: {@code Buy and sell},
+     * never {@code Buy now} or {@code Confirm purchase}.
+     */
     static boolean mayBeDoor(String words) {
-        String rest = BUYING.matcher(words(words)).replaceAll(" ");
-        return !DENIED.matcher(rest).find() && !rest.replaceAll("\\b(button|btn|icon)\\b", " ")
-                .replaceAll("[^\\p{L}]", "").isEmpty();
+        String said = words(words).replaceAll("[&+/]", " and ").replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .replaceAll("\\b(button|btn|icon)\\b", " ").replaceAll(" +", " ").strip();
+        return BUYING_AND_ELSE.matcher(said).matches();
     }
 
     /** {@code label}'s words, lower case. An input's field is camelCase (deleteAccount): its words are told apart. */
@@ -147,9 +160,10 @@ final class Frontier {
         return Optional.ofNullable(doors.get(keyOf(screen, press)));
     }
 
-    /** {@code press} of {@code screen} was made: it leaves the frontier, open or parked. */
+    /** {@code press} of {@code screen} was made: it leaves the frontier, open or parked, unless it is the person's. */
     void pressed(String screen, String press) {
         String key = keyOf(screen, press);
+        if (left.contains(key)) return;
         open.remove(key);
         parked.remove(key);
     }

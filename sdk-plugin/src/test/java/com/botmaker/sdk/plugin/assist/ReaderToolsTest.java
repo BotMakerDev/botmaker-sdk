@@ -87,10 +87,12 @@ class ReaderToolsTest {
         AgentReply reply = ExploreTools.handle(new ExploreTools.RankPresses("unknown_screen-1", null, List.of(
                 new ExploreTools.Rank("Google", 8, "safe"),
                 new ExploreTools.Rank("Ads", 3, "maybe"),
+                new ExploreTools.Rank("Shop", 3, "left"),
                 new ExploreTools.Rank("Wi-Fi", 11, "safe"))), journal);
 
         assertTrue(reply.isRefused());
         assertTrue(text(reply).contains("Ads: tag safe, door, risky or destructive"), text(reply));
+        assertTrue(text(reply).contains("Shop: tag safe"), "only the run leaves a press to the person");
         assertTrue(text(reply).contains("Wi-Fi: rank 0 to 10"), text(reply));
         assertTrue(ranks(journal).isEmpty());
     }

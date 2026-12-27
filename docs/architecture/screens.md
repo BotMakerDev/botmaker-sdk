@@ -797,12 +797,14 @@ only channel.
   on no input of the screen, refused or not; with no such place, or the text unread, nothing is dragged. A screen come
   back to has its list scrolled again for an input out of view. **The map does not hold the list**: outside the run, a
   walk through a row out of view does not scroll to it, until the list is an area (§ Scrolling areas).
-- **A shop's door** (2026-12-28, `PressTag.DOOR`): a button that names buying, shows no price and opens a page is
-  `free` and ranked `door` by the Reader. `Frontier.DENIED` still refuses those words to every other tag. The run
-  presses a door only when `Door.refusal` finds nothing against it: the only refused words in its name are `buy` or
-  `purchase` and it says more than that word, it is on no window over another screen, and the text read on and beside
-  it at that moment shows no digit and no currency sign. Text that cannot be read refuses it. When a payment sheet
-  shows after the press, or the game is no longer in front, the run goes back and leaves the button to the person.
+- **A shop's door** (2026-12-28, `PressTag.DOOR`): a button that joins buying to another thing done in a shop, shows
+  no price and opens a page is `free` and ranked `door` by the Reader. `Frontier.DENIED` still refuses the buying
+  words to every other tag. The run presses a door only when `Door.refusal` finds nothing against it: a name or a text
+  that names buying says that joined pair and nothing else (`Frontier.mayBeDoor`: Buy and sell, never Buy now), it is
+  on no window over another screen, and the text read on and beside it at that moment shows no digit and no currency
+  sign. Text that cannot be read refuses it. When a payment sheet shows after the press, or the game is no longer in
+  front, a walk makes no other press (`ExploreLoop.behindDoor`), the run goes back, and the button is the person's for
+  good: `PressTag.LEFT`, the run's own tag, which no later rank or try takes back, in later runs either.
 - **Each worker's session streams** (2026-11-24): `claude` runs with `--output-format stream-json`, each line written
   as it comes to `Journal.workerLog(stopId)` (`explore/<run>/workers/<stopId>.log`), every session of a stop one
   after the other; `WorkerLog.read(path, from)` reads on from an offset as typed lines (start, thinking, said, tool
