@@ -20,6 +20,7 @@ import javafx.scene.layout.VBox;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * The <em>Crew</em> tab of the run beside the map: the agent whose chip was clicked, its sessions, time and last line,
@@ -46,10 +47,12 @@ final class ExploreCrewTab {
     /** The agent whose log is shown. */
     private Agent chosen = Agent.READER;
 
+    /** Said in the log's place while it is empty. */
+    private final Label empty = new Label();
+
     ExploreCrewTab() {
         heading.setWrapText(true);
         heading.getStyleClass().add("explore-heading");
-        picker.setPromptText("No session yet");
         picker.setMaxWidth(Double.MAX_VALUE);
         picker.valueProperty().addListener((o, was, is) -> {
             if (moving) return;
@@ -57,7 +60,8 @@ final class ExploreCrewTab {
             showLog();
         });
         log.setCellFactory(list -> new LineCell());
-        log.setPlaceholder(new Label("Nothing written yet."));
+        log.setPlaceholder(empty);
+        noLog();
         root = new VBox(6, heading, picker, log);
         VBox.setVgrow(log, Priority.ALWAYS);
         root.setPadding(new Insets(8));
@@ -90,6 +94,21 @@ final class ExploreCrewTab {
         heading.setText(worker ? line : line + "\nThe run's own code, no session to read: Events has its lines");
         picker.setVisible(worker);
         picker.setManaged(worker);
+        noLog();
+    }
+
+    /**
+     * What an empty log says. A worker's session is counted once its stop is handed to it, a moment before it writes its
+     * first line, so its heading may say a session that has no log yet.
+     */
+    private void noLog() {
+        Optional<AgentSummary> shown = crew.stream().filter(summary -> summary.agent() == chosen).findFirst();
+        boolean counted = shown.filter(summary -> summary.calls() > 0).isPresent();
+        boolean working = shown.filter(summary -> summary.state() == AgentSummary.State.WORKING).isPresent();
+        String said = !filled ? "Reading its log…" : !counted ? "No session yet"
+                : working ? "Its session has just started" : "Its session wrote nothing";
+        picker.setPromptText(said);
+        empty.setText(said + (filled && counted && working ? ": nothing written yet" : ""));
     }
 
     /** The crew's summaries: the heading says the selected agent's. */
@@ -128,6 +147,7 @@ final class ExploreCrewTab {
         } finally {
             moving = false;
         }
+        noLog();
         showLog();
     }
 
@@ -147,6 +167,11 @@ final class ExploreCrewTab {
     /** The log shown, one "Kind: text" line each. */
     List<String> logLines() {
         return log.getItems().stream().map(ExploreCrewTab::text).toList();
+    }
+
+    /** What is said in the empty log's place. */
+    String emptyText() {
+        return empty.getText();
     }
 
     /** The sessions the picker offers, by their titles. */
