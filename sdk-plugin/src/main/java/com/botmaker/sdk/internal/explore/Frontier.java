@@ -122,9 +122,10 @@ final class Frontier {
 
     /**
      * {@code tag}, or the denylist's: a denied label is destructive, an untagged one safe. A label denied by its buying
-     * words alone may be a {@link PressTag#DOOR}, and by no other tag.
+     * words alone may be a {@link PressTag#DOOR}, and by no other tag. One left to the person stays so.
      */
     static PressTag tagOf(String press, PressTag tag) {
+        if (tag == PressTag.LEFT) return tag;
         if (denied(press) && (tag != PressTag.DOOR || !mayBeDoor(press))) return PressTag.DESTRUCTIVE;
         return tag == null ? PressTag.SAFE : tag;
     }
