@@ -18,13 +18,16 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
@@ -81,6 +84,18 @@ class RefusedPickTest extends ApplicationTest {
             LauncherEditors.pick(ctx.withRefusal(null), pill, row, "steam:570");
             assertTrue(pill.getText().contains("570"), pill.getText());
             assertNotSame(launch, row.getChildren().get(1));
+        });
+    }
+
+    /** A command line is listed by its program, the whole of it smaller underneath. */
+    @Test
+    void aCommandLineIsListedByItsProgram() {
+        interact(() -> {
+            MenuItem item = LauncherEditors.line(null, "cli:/opt/game/play --level 3", " (not installed)", null);
+            List<String> said = ((VBox) ((CustomMenuItem) item).getContent()).getChildren().stream()
+                    .map(label -> ((Label) label).getText()).toList();
+            assertEquals(List.of("play (not installed)", "/opt/game/play --level 3"), said);
+            assertEquals("Steam game 570", LauncherEditors.line(null, "steam:570", "", null).getText());
         });
     }
 

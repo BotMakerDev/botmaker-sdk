@@ -102,6 +102,8 @@ class GameCatalogTest {
     void aSpecNotPickedFromTheDialogIsNamedByItsShortLabel() {
         assertEquals("1145350", GameButton.nameOf(null, "steam:1145350"));
         assertEquals("run.sh", GameButton.nameOf(null, "exe:/opt/game/run.sh"));
+        assertEquals("play", GameButton.nameOf(null, "cli:/opt/game/play --level 3 --window 1280x720"));
+        assertEquals("g.exe", GameButton.nameOf(null, "cli:wine /opt/game/g.exe --level 3"));
         assertEquals(new LaunchSpec(LaunchKind.LUTRIS, "3"), LaunchSpec.parse("lutris:3"));
     }
 

@@ -5,7 +5,10 @@ package com.botmaker.sdk.plugin.launch;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
+import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
+
+import java.util.Optional;
 
 /**
  * What the toolbar's game button says and shows: the name and cover of what this computer launches for the open
@@ -67,11 +70,23 @@ public final class GameButton {
 
     /**
      * What {@code spec} is called: the name it was picked under, else the name the last game scan found for it, else
-     * the spec's short label.
+     * the spec's short label. A command line typed in is kept under its own words, which name nothing: it is called by
+     * the file it runs, {@code g.exe} for {@code wine g.exe}, else by its program.
      */
     public static String nameOf(StudioServices services, String spec) {
         return RecentTargets.find(services, spec).map(RecentTargets.Recent::name)
+                .filter(name -> !name.equals(LaunchSpec.describe(spec)) || command(spec).isEmpty())
                 .or(() -> GameCatalog.nameOf(spec))
-                .orElseGet(() -> LaunchSpec.shortLabel(spec, null));
+                .orElseGet(() -> command(spec).map(GameButton::program).orElseGet(() -> LaunchSpec.shortLabel(spec, null)));
+    }
+
+    private static String program(LaunchSpec command) {
+        String file = command.runningToken();
+        return file != null ? file : command.fileName();
+    }
+
+    /** {@code spec} when it is a command line, whose words are too long to name it by. */
+    public static Optional<LaunchSpec> command(String spec) {
+        return Optional.ofNullable(LaunchSpec.parse(spec)).filter(parsed -> parsed.kind() == LaunchKind.CLI);
     }
 }

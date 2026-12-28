@@ -29,12 +29,15 @@ import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.platform.Os;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -53,6 +56,9 @@ import java.util.Optional;
 public final class LauncherEditors {
 
     private static final String FIRST_AVAILABLE = "First available here";
+
+    /** A command line is cut in its middle past this: its start and its end tell two apart. */
+    private static final double COMMAND_WIDTH = 420;
 
     private LauncherEditors() {}
 
@@ -104,7 +110,7 @@ public final class LauncherEditors {
                 // A launcher this system retired (Heroic on Linux) is shown, greyed, saying what to do instead.
                 Optional<String> retired = parsed.kind().retiredOn(os);
                 if (retired.isPresent()) {
-                    MenuItem item = new MenuItem(label(services, spec) + " (use Lutris)");
+                    MenuItem item = line(services, spec, " (use Lutris)", null);
                     item.setDisable(true);
                     items.add(item);
                     continue;
@@ -115,8 +121,8 @@ public final class LauncherEditors {
                 boolean refused = !missing && SessionBootstrap.placeRefusal(parsed, place).isPresent();
                 // A game Steam can install is offered to install instead: Steam shows its own dialog.
                 boolean installable = missing && GameReadiness.installLink(parsed).isPresent();
-                MenuItem item = Pills.item(label(services, spec) + (installable ? " (not installed: install in Steam…)"
-                        : missing ? " (not installed)" : refused ? " (can't run in " + placeName(place) + ")" : ""),
+                MenuItem item = line(services, spec, installable ? " (not installed: install in Steam…)"
+                        : missing ? " (not installed)" : refused ? " (can't run in " + placeName(place) + ")" : "",
                         installable ? () -> Async.load("game-install", () -> ReadinessPrompt.install(parsed),
                                 said -> pill.setTooltip(new Tooltip(said)), why -> { })
                                 : () -> choose(ctx, pill, row, spec));
@@ -207,8 +213,27 @@ public final class LauncherEditors {
         return launch;
     }
 
-    /** What the game is and where it launches from — "Hades II · Steam game 1145350"; "No game" for none. */
+    /**
+     * What the game is and where it launches from — "Hades II · Steam game 1145350"; a command line's name alone, and
+     * "No game" for none.
+     */
     private static String label(StudioServices services, String spec) {
-        return spec == null || spec.isEmpty() ? "No game" : GameButton.caption(services, spec);
+        if (spec == null || spec.isEmpty()) return "No game";
+        return GameButton.command(spec).isPresent() ? GameButton.nameOf(services, spec)
+                : GameButton.caption(services, spec);
+    }
+
+    /** The list's line for {@code spec}: its label, and under a command line's name the command, smaller. */
+    static MenuItem line(StudioServices services, String spec, String after, Runnable onChosen) {
+        String label = label(services, spec) + after;
+        Optional<LaunchSpec> command = GameButton.command(spec);
+        if (command.isEmpty()) return Pills.item(label, onChosen);
+        Label words = Styles.on(new Label(command.get().token()), Styles.MUTED_TEXT, Styles.SMALL_TEXT);
+        words.setTextOverrun(OverrunStyle.CENTER_ELLIPSIS);
+        words.setMaxWidth(COMMAND_WIDTH);
+        // Not a picture beside an empty text: a menu starts every line's text after its widest picture.
+        MenuItem item = new CustomMenuItem(new VBox(new Label(label), words));
+        if (onChosen != null) item.setOnAction(chosen -> onChosen.run());
+        return item;
     }
 }
