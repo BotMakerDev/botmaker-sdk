@@ -12,8 +12,10 @@ import javafx.scene.control.Button;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
+import org.testfx.framework.junit5.ApplicationTest;
 
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -27,7 +29,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** When the object drawn on the capture surface can be taken. */
-class ObjectCaptureSurfaceTest {
+class ObjectCaptureSurfaceTest extends ApplicationTest {
+
+    static {
+        // Read when the toolkit starts, so before ApplicationTest starts it: no display needed. The first window class to
+        // run starts it for them all, so each starts it this way: after TestScreen's start the map's clicks do nothing.
+        System.setProperty("testfx.robot", "glass");
+        System.setProperty("testfx.headless", "true");
+        System.setProperty("glass.platform", "Monocle");
+        System.setProperty("monocle.platform", "Headless");
+        System.setProperty("prism.order", "sw");
+        System.setProperty("prism.text", "t2k");
+        System.setProperty("java.awt.headless", "true");
+    }
+
+    @Override
+    public void start(Stage stage) {}
 
     @Test
     void nothingIsCapturedWhileAStrokeIsBeingSolved() throws InterruptedException {

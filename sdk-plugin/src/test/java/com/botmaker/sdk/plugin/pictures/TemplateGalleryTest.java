@@ -10,8 +10,10 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.plugin.ObjectRow;
 import com.botmaker.sdk.plugin.SpelledValues;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.testfx.framework.junit5.ApplicationTest;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -27,7 +29,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How often the gallery asks the bot's Java about its pictures. */
-class TemplateGalleryTest {
+class TemplateGalleryTest extends ApplicationTest {
+
+    static {
+        // Read when the toolkit starts, so before ApplicationTest starts it: no display needed. The first window class to
+        // run starts it for them all, so each starts it this way: after TestScreen's start the map's clicks do nothing.
+        System.setProperty("testfx.robot", "glass");
+        System.setProperty("testfx.headless", "true");
+        System.setProperty("glass.platform", "Monocle");
+        System.setProperty("monocle.platform", "Headless");
+        System.setProperty("prism.order", "sw");
+        System.setProperty("prism.text", "t2k");
+        System.setProperty("java.awt.headless", "true");
+    }
+
+    @Override
+    public void start(Stage stage) {}
 
     private static final int PICTURES = 50;
 
