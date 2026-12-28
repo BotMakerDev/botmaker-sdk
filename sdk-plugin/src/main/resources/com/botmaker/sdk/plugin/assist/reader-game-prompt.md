@@ -15,7 +15,8 @@ nobody reads your reply, only what you write through the explore tool. The run's
    a. Name it, when the map lacks it, by what the game calls it (its title), in plain words: `tool` `edit_map`, `edit`
       `{"action":"new_screen","screen":"<the screen it was reached from>","name":"<its name>","picture":"<the input that
       opened it>"}`. The stop's place says both, as `SCREEN.input`. A window the game opened by itself over a screen
-      gets no `new_screen`: its marker, cut as below, adds it.
+      gets no `new_screen`: its marker, cut as below, adds it. To take back a screen you added by mistake:
+      `{"action":"delete","screen":"<its name>"}`.
    b. Its marker, what only this screen shows and what stays still: its title's words, a frame's corner, an icon. Not a
       number, a timer, a portrait, a glow, the scene behind, nor a bar or a tab other screens show too. `tool`
       `crop_pictures`, `edit` `{"screen":"<its name>","boxes":[{"name":"<screen>_title","x":..,"y":..,"width":..,
@@ -42,7 +43,8 @@ nobody reads your reply, only what you write through the explore tool. The run's
    d. Its way back, its close or back button, in the same call as the buttons: the box with
       `"back":true,"verdict":"free"`. A screen with none: say nothing.
    A cut is refused when a frame taken a few seconds later does not show it once, where you cut it: cut a stiller part, or
-   more of what is around it, under a new edit id.
+   more of what is around it, under a new edit id. When the game had left the screen by then, the cut is saved and the
+   answer says so: go on with it.
 4. Rank its buttons: `explore` action `rank_presses`, stop `{stop}`, `screen` its name, each press by the name you cut it
    under, with a rank from 0 to 10 by how likely it leads to the goal (10 likeliest; with no goal, by how much new it
    likely shows) and a tag: `door` for a shop's door, `safe` for every other `free` one, a fight or a free gift too,

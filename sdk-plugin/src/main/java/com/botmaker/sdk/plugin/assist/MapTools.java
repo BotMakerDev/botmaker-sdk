@@ -1802,6 +1802,22 @@ final class MapTools {
         return read(context, frame).map(Seen::shown).orElse(Shown.NONE);
     }
 
+    /**
+     * Where a stop's game went by itself between its frame {@code saved} and the one taken {@code later}, as
+     * {@link PictureTools#left} tells it, by the name the map shows; empty when it stayed on {@code screen}, the one a
+     * cut is for as typed (null: none).
+     */
+    static Optional<String> left(AgentContext context, BufferedImage saved, BufferedImage later, String screen) {
+        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(context.services()));
+        // A reach that watches: neither the emulator nor what the map was last seen on is touched by an old frame.
+        Optional<ScreenWalk> walk = graph.screens().isEmpty() ? Optional.empty()
+                : ToolReach.watching(context).map(reach -> new ScreenWalk(graph, reach, STEP_MS, null));
+        return PictureTools.left(walk.flatMap(w -> w.shown(saved, null).top()),
+                walk.flatMap(w -> w.shown(later, null).top()),
+                Optional.ofNullable(screen).flatMap(typed -> ScreenBook.find(graph, typed)),
+                FrameChange.share(saved, later, FrameChange.Motion.NONE), graph::shown);
+    }
+
     /** {@link ScreenDesk#watched}: {@code frame} read against {@code graph}, nothing of the game or the bot touched. */
     static ScreenDesk.Watched watched(AgentContext context, ScreenGraph graph, BufferedImage frame) {
         Optional<ToolReach> reach = graph.screens().isEmpty() ? Optional.empty() : ToolReach.watching(context);

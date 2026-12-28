@@ -667,10 +667,21 @@ final class ExploreTools {
         if (stop.isEmpty()) return AgentReply.refused("No stop " + id + " is open or parked. " + ids(view));
         claude(journal, "look " + id);
         String goal = view.goal().isBlank() ? "Goal: none; map what the screen is." : "Goal: " + view.goal() + ".";
-        AgentReply text = AgentReply.text(goal + "\n" + whole(stop.get(), view));
+        AgentReply text = AgentReply.text(goal + "\n" + whole(stop.get(), view) + refusedBefore(view, stop.get()));
         AgentReply shown = pictured(text, stop.get().framePath());
         return stop.get().beforePath().isEmpty() ? shown
                 : pictured(shown.and(AgentReply.text("And before the press:")), stop.get().beforePath());
+    }
+
+    /** How many refused edits a look tells of, the latest ones. */
+    private static final int REFUSALS = 5;
+
+    /** The edits refused on {@code stop}'s place before, a line each; blank for none. */
+    private static String refusedBefore(JournalView view, com.botmaker.sdk.internal.explore.Stop stop) {
+        List<String> refused = view.refusals(stop);
+        return refused.isEmpty() ? "" : "\nRefused here before, so not to be tried the same way again:"
+                + refused.subList(Math.max(0, refused.size() - REFUSALS), refused.size()).stream()
+                .map(said -> "\n- " + said.strip().replaceAll("\\s+", " ")).collect(Collectors.joining());
     }
 
     /**

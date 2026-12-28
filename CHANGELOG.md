@@ -35,6 +35,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   third of a second, and a shop's button whose words are still not read is left to you.
 - **An explore run turns the wheel over a PC game's list that a drag does not move.** Such a list was taken as read to its
   end. On an emulator's phone it only drags, as before.
+- **A picture cut on a screen that leaves by itself is saved.** A second frame, taken three seconds later, must show each
+  cut; when the game had gone on to another screen by then, every cut was refused as one that moves. The answer says
+  which screen came. A picture that moves on a screen that stays is refused as before. A stop met again tells the next
+  worker what was refused there.
 - The launch target lists a command line by its program's name, the whole command smaller under it.
 - **Each account does its own dailies.** What a run did was kept for the device it played on, so a second account on the
   same device found its daily already done. It is kept for the account now, and follows it to another device; a bot with

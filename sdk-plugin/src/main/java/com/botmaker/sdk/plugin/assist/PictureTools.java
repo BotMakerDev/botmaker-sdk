@@ -77,6 +77,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -778,6 +779,7 @@ final class PictureTools {
         }
         Rect place = picture.get().place();
         FrameWatch.Watched watched = null;
+        String leaves = "";
         if (given != null && !given.frames().isEmpty()) {
             watched = given;
         } else if (crop.watched() && Frames.later().isEmpty()) {
@@ -790,7 +792,18 @@ final class PictureTools {
         } else {
             Optional<String> gone = Frames.later().flatMap(later -> gone(frame.get(), later, picture.get(),
                     Frames.confidence(context.services())));
-            if (gone.isPresent()) return AgentReply.refused(crop.name() + ": " + gone.get() + " Nothing was saved.");
+            if (gone.isPresent()) {
+                // Another screen says nothing of the cut: it is held to its own frame alone.
+                Optional<String> left = MapTools.left(context, frame.get(), Frames.later().orElseThrow(), screen);
+                Optional<String> wrong = left.isEmpty() ? gone : gone(frame.get(), frame.get(), picture.get(),
+                        Frames.confidence(context.services()));
+                if (wrong.isPresent()) {
+                    return AgentReply.refused(crop.name() + ": " + wrong.get() + " Nothing was saved.");
+                }
+                leaves = " A few seconds later the game showed " + left.get() + ": this screen leaves by itself. "
+                        + "Your cut is not at fault, and it is saved. It could not be compared with a later frame; the "
+                        + "run does that when it next meets the screen.";
+            }
             Optional<String> moving = moving(context, frame.get(), picture.get(), live);
             if (moving.isPresent()) {
                 return AgentReply.refused(moving.get() + " If it is animated, cut it again with moving: true, which "
@@ -834,7 +847,7 @@ final class PictureTools {
         return AgentReply.text(seen + "Saved " + saved.name() + (constant == null ? "" : " as "
                         + TemplateNames.CLASS_NAME + "." + constant) + (tags.isEmpty() || !untagged.isEmpty() ? ""
                         : ", tagged " + String.join(", ", tags))
-                        + saved.note().map(n -> " — " + n).orElse("") + "." + noted + alike + twins
+                        + saved.note().map(n -> " — " + n).orElse("") + "." + leaves + noted + alike + twins
                         + (untagged.isEmpty() ? "" : " Not tagged: " + String.join(" ", untagged)))
                 .and(frames == null || frames.size() == 1 ? preview(picture.get())
                         : AgentReply.image(PictureCuts.checkered(FrameStrip.join(frames))));
@@ -1333,6 +1346,25 @@ final class PictureTools {
                     .collect(Collectors.joining(", ")) + (found.size() > PLACES_SAID ? ", …" : "")
                     + ": cut it with more of what is around it, so it is found once.");
         }
+    }
+
+    /** The share of the picture that differs when the game left a screen the map does not recognise the next one of. */
+    private static final double ANOTHER_SCREEN = 0.5;
+    /** The same when the map does recognise it. A screen's own scene moved 0.17 of the picture at most (279 stops). */
+    private static final double ANOTHER_KNOWN = 0.2;
+
+    /**
+     * What the game showed {@code now}, a few seconds after a stop's frame that showed {@code was}, when that is
+     * another screen than {@code cut}, the one a picture is cut for: by the name {@code named} gives it, or as one the
+     * map lacks. {@code differs} is the share of the picture that is not the same. Empty when it is the same screen, or
+     * may be: a new window over a screen the map holds is recognised as that screen, before and after.
+     */
+    static Optional<String> left(Optional<String> was, Optional<String> now, Optional<String> cut, double differs,
+                                 UnaryOperator<String> named) {
+        if (now.isPresent() && now.equals(cut)) return Optional.empty();
+        boolean known = now.isPresent() && !now.equals(was) && differs >= ANOTHER_KNOWN;
+        return known || differs >= ANOTHER_SCREEN
+                ? Optional.of(now.map(named).orElse("another screen, which the map lacks")) : Optional.empty();
     }
 
     /**

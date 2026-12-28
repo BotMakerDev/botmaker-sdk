@@ -28,7 +28,8 @@ the explore tool. The run's goal: {goal}.
    - A screen the map lacks: `tool` `edit_map`, `edit` `{"action":"new_screen","screen":"<the screen it was reached
      from>","name":"<NEW_NAME>","picture":"<that screen's input that opened it>"}` (`look`'s place says which). Then
      mark it: by `save_element` as above, `screen` `<NEW_NAME>`; with no elements, cut its marker (its title or
-     heading) and `{"action":"add_marker","screen":"<NEW_NAME>","picture":"<the marker you cut>"}`.
+     heading) and `{"action":"add_marker","screen":"<NEW_NAME>","picture":"<the marker you cut>"}`. To take back a
+     screen you added by mistake: `{"action":"delete","screen":"<NEW_NAME>"}`.
      A window that leaves the screen behind it in view is an overlay, whatever opened it: then `edit_map`
      `{"action":"set_kind","screen":"<NEW_NAME>","as":"overlay"}`.
    - A text beside a picture: `edit_map` `add_text` with `anchor` (a picture the map holds, `read_map` names

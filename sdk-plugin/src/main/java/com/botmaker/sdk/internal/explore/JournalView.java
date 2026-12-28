@@ -769,6 +769,27 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
         return found().stream().filter(f -> f.id().equals(stopId)).findFirst();
     }
 
+    /**
+     * What the edits made for {@code stop}, or for one the run {@linkplain Stop#same stopped on there} before, were
+     * refused for in the latest run, oldest first: the next worker is told, so it does not begin from nothing. A stop
+     * that names no place is only itself.
+     */
+    public List<String> refusals(Stop stop) {
+        Set<String> there = new HashSet<>(Set.of(stop.id()));
+        Set<String> edits = new HashSet<>();
+        List<String> refused = new ArrayList<>();
+        for (ExploreEvent event : events) {
+            if (event instanceof ExploreEvent.Stopped before && !stop.place().isBlank() && stop.same(before.stop())) {
+                there.add(before.stop().id());
+            } else if (event instanceof ExploreEvent.EditQueued edit && there.contains(edit.stopId())) {
+                edits.add(edit.editId());
+            } else if (event instanceof ExploreEvent.EditApplied done && !done.ok() && edits.contains(done.editId())) {
+                refused.add(done.said());
+            }
+        }
+        return refused.stream().distinct().toList();
+    }
+
     /** Whether the latest run has a crew: only a run given a goal does (the Coordinator and its workers). */
     public boolean crewed() {
         return !goal().isBlank();

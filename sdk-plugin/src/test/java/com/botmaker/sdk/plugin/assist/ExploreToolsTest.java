@@ -139,6 +139,27 @@ class ExploreToolsTest {
         assertTrue(said.contains("Frame before the press: /tmp/frames/before-1.png"), said);
     }
 
+    /** A stop that comes back begins from what the worker before met, not from nothing. */
+    @Test
+    void aLookSaysWhatWasRefusedOnThePlaceBefore() {
+        Journal journal = journal();
+        journal.append(new ExploreEvent.Began(false, 1));
+        journal.append(new ExploreEvent.Stopped(stop("wrong_arrival-1"), false, 2));
+        journal.append(new ExploreEvent.EditQueued("e-1", "wrong_arrival-1", "crop_pictures", "{}", 3));
+        journal.append(new ExploreEvent.EditApplied("e-1", false, "title: it moves.\nNothing was saved.", 4));
+        journal.append(new ExploreEvent.EditQueued("e-2", "wrong_arrival-1", "edit_map", "{}", 5));
+        journal.append(new ExploreEvent.EditApplied("e-2", true, "New screen Cart.", 6));
+        journal.append(new ExploreEvent.EditQueued("e-3", "elsewhere-1", "edit_map", "{}", 7));
+        journal.append(new ExploreEvent.EditApplied("e-3", false, "No input gem.", 8));
+        journal.append(new ExploreEvent.Stopped(stop("wrong_arrival-2"), false, 9));
+
+        String said = text(ExploreTools.look(journal, "wrong_arrival-2"));
+
+        assertTrue(said.contains("Refused here before, so not to be tried the same way again:\n"
+                + "- title: it moves. Nothing was saved."), said);
+        assertFalse(said.contains("New screen Cart") || said.contains("No input gem"), said);
+    }
+
     /** The routing table of the audit's §2.3: every kind has one role, none this SDK does not know. */
     @Test
     void eachStopKindHasOneRole() {

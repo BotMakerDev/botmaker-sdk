@@ -770,7 +770,8 @@ only channel.
   of the input.
   Nothing else marks an account as a test one, and the map's bar does not offer it: `run_bot` with `args` gives
   it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
-  show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and says by how much, since
+  show once, where it was cut, is refused (`PictureTools.gone`), unless the game had gone on to another screen by then
+  (`PictureTools.left`): the cut is saved. `look` shows a frame shrunk and says by how much, since
   boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold is refused with the names
   it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26, `ExploreLoop.judge`): the
   first time the run stands on a screen with inputs that lack one, those of the parts it

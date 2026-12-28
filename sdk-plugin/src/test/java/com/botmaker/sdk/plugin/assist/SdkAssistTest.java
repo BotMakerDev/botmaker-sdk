@@ -1344,6 +1344,33 @@ class SdkAssistTest {
         assertTrue(game.events.contains("mouseMove(1074,724)"), game.events.toString());
     }
 
+    /** A stop's cut whose later frame is another screen says nothing of the cut: it is saved, and the screen named. */
+    @Test
+    void aCutOnAScreenThatLeftByItselfIsSaved() {
+        BufferedImage home = noise(WATCHED.width(), WATCHED.height(), 51);
+        BufferedImage reward = noise(WATCHED.width(), WATCHED.height(), 52);
+        agent.frame = home;
+        run("screenshot");
+        cropOne("name", "home", "x", 10, "y", 10, "width", SIZE, "height", SIZE, "screen", "Home", "marker", "set");
+
+        String known = text(cutOnStop(reward, home, "reward_title"));
+        assertTrue(known.contains("Saved reward_title") && known.contains("the game showed Home: this screen leaves by "
+                + "itself"), known);
+
+        String unknown = text(cutOnStop(reward, noise(WATCHED.width(), WATCHED.height(), 53), "reward_star"));
+        assertTrue(unknown.contains("Saved reward_star") && unknown.contains("which the map lacks"), unknown);
+
+        // The same screen, its title elsewhere.
+        AgentReply moved = cutOnStop(reward, covered(reward, 20, 20, 100, 80, 54), "reward_moving");
+        assertTrue(moved.isRefused() && text(moved).contains("it moves or changes"), text(moved));
+    }
+
+    /** A picture cut at 40, 40 on a stop's frame {@code saved}, the one after it {@code later}. */
+    private AgentReply cutOnStop(BufferedImage saved, BufferedImage later, String name) {
+        return Frames.showing(new Frames.Saved(Optional.of(saved), Optional.of(later)), () -> run("crop_pictures",
+                "boxes", List.of(box(name, 40, 40, SIZE, SIZE))));
+    }
+
     /**
      * try_input reads where each input left the game on the frame the game shows after it (2026-10-15): a panel
      * closed to the screen under it, whose marker showed under the panel too, is that screen's way back and no new

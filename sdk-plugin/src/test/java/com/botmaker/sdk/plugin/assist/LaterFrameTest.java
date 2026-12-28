@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A worker's cut is kept only when a later frame shows it once, where it was cut. */
@@ -52,5 +53,27 @@ class LaterFrameTest {
     @Test
     void aCutShownTwiceIsRefusedWithItsPlaces() {
         assertTrue(gone(frame(1, TITLE, new Rect(200, 200, 60, 24))).orElseThrow().contains("2 times"));
+    }
+
+    private static Optional<String> left(String was, String now, String cut, double differs) {
+        return PictureTools.left(Optional.ofNullable(was), Optional.ofNullable(now), Optional.ofNullable(cut), differs,
+                String::toLowerCase);
+    }
+
+    @Test
+    void theGameLeftWhenTheMapNamesAnotherScreenOrTheWholePictureDiffers() {
+        assertEquals(Optional.of("outpost"), left(null, "OUTPOST", null, 0.83));
+        assertEquals(Optional.of("outpost"), left(null, "OUTPOST", "VICTORY", 0.3));
+        assertEquals(Optional.of("home"), left("HOME", "HOME", null, 0.9), "a window over Home closed itself");
+        assertTrue(left(null, null, null, 0.9).orElseThrow().contains("the map lacks"));
+    }
+
+    /** What moves on a screen that stayed is the cut's fault, whatever is recognised behind it. */
+    @Test
+    void theGameStayedWhenItsScreenStillShowsOrLittleDiffers() {
+        assertTrue(left(null, null, null, 0.17).isEmpty());
+        assertTrue(left(null, "HOME", null, 0.17).isEmpty());
+        assertTrue(left("HOME", "HOME", null, 0.3).isEmpty());
+        assertTrue(left(null, "VICTORY", "VICTORY", 0.9).isEmpty());
     }
 }
