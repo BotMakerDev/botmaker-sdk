@@ -11,6 +11,8 @@ import com.botmaker.sdk.internal.config.PlaceClaims;
 import com.botmaker.plugin.api.run.PoolOffer;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.capture.Place;
+import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.config.PointerClaims;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.run.ChannelHost;
@@ -38,6 +40,16 @@ class SdkPoolsTest {
     private static final List<String> ANDROID = List.of("emu-app:com.game");
     private static final List<String> STEAM = List.of("steam:1145350");
     private static final SdkPools.Pc LINUX = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty());
+
+    /** What a person picks by, on the phone too: never the Java of the value. */
+    @Test
+    void thePoolsSayTheirCandidates() {
+        assertEquals(Optional.of("MEmu_1"), SdkPools.PLACES.said(Place.android("MEmu_1")));
+        assertEquals(Optional.of("Where it plays alone"), SdkPools.PLACES.said(Place.android("")));
+        assertEquals(Optional.of("No account"), SdkPools.ACCOUNTS.said(Account.none()));
+        assertEquals(Optional.of("No account"), SdkPools.GOOGLE_ACCOUNTS.said(GoogleAccount.none()));
+        assertEquals(Optional.of("farmer"), SdkPools.GOOGLE_ACCOUNTS.said(GoogleAccount.of("farmer")));
+    }
 
     /** Two copies at once: each reference is two places, the copy right after its AVD, each dealt to one run. */
     @Test

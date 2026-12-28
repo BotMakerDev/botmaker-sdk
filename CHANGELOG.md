@@ -40,6 +40,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   which screen came. A picture that moves on a screen that stays is refused as before. A stop met again tells the next
   worker what was refused there.
 - The launch target lists a command line by its program's name, the whole command smaller under it.
+- **Places and accounts are said in words wherever one is picked**: a place, an account and a Google account carry the words
+  Studio's pills show, for the phone too.
 - **Each account does its own dailies.** What a run did was kept for the device it played on, so a second account on the
   same device found its daily already done. It is kept for the account now, and follows it to another device; a bot with
   no account keeps it for the device, as before. What was done before still counts for every account of that device: a

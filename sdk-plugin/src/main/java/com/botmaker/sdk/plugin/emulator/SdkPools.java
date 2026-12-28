@@ -67,7 +67,8 @@ public final class SdkPools implements PoolHolder {
             .offering((shortfall, services) -> offers(shortfall.missing(), room(), candidates(services)))
             .sharing(SdkPools::runsAt)
             .claiming(SdkPools::heldWith)
-            .lentToCalls();
+            .lentToCalls()
+            .saying(PoolWords::place);
 
     /**
      * The bot's {@code account()}, dealt after its place (spec {@code 2026-11-27-claimed-accounts-design.md}): this PC's
@@ -80,7 +81,8 @@ public final class SdkPools implements PoolHolder {
             .from(AccountPool::candidates)
             .narrowedBy(AccountPool::left)
             .sharing(AccountPool::runsOf)
-            .noting(AccountPool::note);
+            .noting(AccountPool::note)
+            .saying(PoolWords::account);
 
     /**
      * Every {@code GoogleAccount} parameter of the bot's own (2026-11-30, spec
@@ -91,7 +93,8 @@ public final class SdkPools implements PoolHolder {
     public static final PluginPool<GoogleAccount> GOOGLE_ACCOUNTS = PluginPool.fills(GoogleAccount.class)
             .from(AccountPool::googleCandidates)
             .narrowedBy(AccountPool::googleLeft)
-            .sharing(AccountPool::runsOf);
+            .sharing(AccountPool::runsOf)
+            .saying(PoolWords::google);
 
     /**
      * The locks a run dealt {@code place} holds: this desktop's pointer when the bot takes over the mouse and keyboard

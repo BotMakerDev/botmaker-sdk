@@ -8,8 +8,8 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.GoogleAccount;
-import com.botmaker.sdk.internal.place.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.AccountPool;
+import com.botmaker.sdk.plugin.emulator.PoolWords;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
 import com.botmaker.sdk.plugin.emulator.accounts.AccountsWindow;
 import com.botmaker.sdk.plugin.exprs.ValueExprs;
@@ -34,19 +34,18 @@ import java.util.function.Supplier;
  */
 public final class AccountEditors {
 
-    private static final String NONE = "No account";
     /** The pill's last item: the book itself, where an account and its password are kept (2026-11-28). */
     static final String ACCOUNTS = "Accounts…";
 
     private AccountEditors() {}
 
     public static Node account(ValueContext ctx) {
-        MenuButton pill = Pills.bare(label(ctx.value(Account.class).orElse(null)));
+        MenuButton pill = Pills.bare(PoolWords.account(ctx.value(Account.class).orElse(null)));
         Pills.onOpen(pill, () -> {
             List<MenuItem> items = new ArrayList<>();
-            items.add(Pills.item(NONE, () -> choose(ctx, pill, Account.none())));
+            items.add(Pills.item(PoolWords.NO_ACCOUNT, () -> choose(ctx, pill, Account.none())));
             items.addAll(offered(() -> SdkPools.accounts(ctx.services()),
-                    each -> Pills.item(label(each), () -> choose(ctx, pill, each))));
+                    each -> Pills.item(PoolWords.account(each), () -> choose(ctx, pill, each))));
             StudioServices services = ctx.services();
             if (services != null && services.hasUi()) {
                 items.add(new SeparatorMenuItem());
@@ -62,12 +61,12 @@ public final class AccountEditors {
      * Google accounts only, then <i>Accounts…</i>.
      */
     public static Node googleAccount(ValueContext ctx) {
-        MenuButton pill = Pills.bare(googleLabel(ctx.value(GoogleAccount.class).orElse(null)));
+        MenuButton pill = Pills.bare(PoolWords.google(ctx.value(GoogleAccount.class).orElse(null)));
         Pills.onOpen(pill, () -> {
             List<MenuItem> items = new ArrayList<>();
-            items.add(Pills.item(NONE, () -> chooseGoogle(ctx, pill, GoogleAccount.none())));
+            items.add(Pills.item(PoolWords.NO_ACCOUNT, () -> chooseGoogle(ctx, pill, GoogleAccount.none())));
             items.addAll(offered(() -> googleOffered(ctx.services()),
-                    each -> Pills.item(googleLabel(each), () -> chooseGoogle(ctx, pill, each))));
+                    each -> Pills.item(PoolWords.google(each), () -> chooseGoogle(ctx, pill, each))));
             StudioServices services = ctx.services();
             if (services != null && services.hasUi()) {
                 items.add(new SeparatorMenuItem());
@@ -91,7 +90,7 @@ public final class AccountEditors {
 
     /** A Google account beside a declared value, as the pill says it. */
     public static Node googlePreview(ValueContext ctx) {
-        return ctx.value(GoogleAccount.class).map(account -> (Node) new Label(googleLabel(account))).orElse(null);
+        return ctx.value(GoogleAccount.class).map(account -> (Node) new Label(PoolWords.google(account))).orElse(null);
     }
 
     /** What the Google account pill offers besides none: the book's Google accounts, in its order. */
@@ -105,16 +104,12 @@ public final class AccountEditors {
             if (ctx.services() != null) ctx.services().status(refused.get());
             return;
         }
-        pill.setText(googleLabel(picked));
-    }
-
-    private static String googleLabel(GoogleAccount account) {
-        return account == null || account.isNone() ? NONE : account.login();
+        pill.setText(PoolWords.google(picked));
     }
 
     /** The account beside a declared value, as the pill says it. */
     public static Node preview(ValueContext ctx) {
-        return ctx.value(Account.class).map(account -> (Node) new Label(label(account))).orElse(null);
+        return ctx.value(Account.class).map(account -> (Node) new Label(PoolWords.account(account))).orElse(null);
     }
 
     private static void choose(ValueContext ctx, MenuButton pill, Account picked) {
@@ -123,13 +118,6 @@ public final class AccountEditors {
             if (ctx.services() != null) ctx.services().status(refused.get());
             return;
         }
-        pill.setText(label(picked));
-    }
-
-    /** An account for a person: its login, and where it plays when it is kept for one place. */
-    static String label(Account account) {
-        if (account == null || account.isNone()) return NONE;
-        return account.playsAt().map(place -> account.login() + " at " + PlaceKeys.said(place))
-                .orElse(account.login());
+        pill.setText(PoolWords.account(picked));
     }
 }
