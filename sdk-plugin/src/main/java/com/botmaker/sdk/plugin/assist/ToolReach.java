@@ -461,6 +461,11 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
     }
 
     @Override
+    public boolean wheels() {
+        return hands != null && hands.wheels();
+    }
+
+    @Override
     public long nowMs() {
         return System.nanoTime() / 1_000_000;
     }

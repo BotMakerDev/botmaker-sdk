@@ -66,6 +66,8 @@ class AreaSurveyTest {
         int offFrame;
         /** Where the last drag started. */
         Point from;
+        /** Whether the game is a PC's with a list that takes the wheel and no drag. */
+        boolean wheelOnly;
 
         Game(int[][] content) {
             this.content = content;
@@ -108,7 +110,13 @@ class AreaSurveyTest {
         public void drag(Point from, Point to, Duration time) {
             for (Point p : List.of(from, to)) if (p.x() < 0 || p.x() >= W || p.y() < 0 || p.y() >= H) offFrame++;
             this.from = from;
+            if (wheelOnly) return;
             move(from.x() - to.x(), from.y() - to.y());
+        }
+
+        @Override
+        public boolean wheels() {
+            return wheelOnly;
         }
 
         @Override
@@ -330,6 +338,18 @@ class AreaSurveyTest {
         assertTrue(step(game, List.of()).orElseThrow().moved());
         assertFalse(step(game, List.of()).orElseThrow().moved(), "its end");
         assertEquals(0, game.offFrame);
+    }
+
+    /** The box is low, so one notch a step: three would pass over rows that no part then shows. */
+    @Test
+    void aStepTurnsTheWheelWhereADragMovesNothing() {
+        Game game = new Game(plane(W, 500, 9));
+        game.wheelOnly = true;
+
+        assertTrue(step(game, List.of()).orElseThrow().moved());
+        assertEquals(50, game.y);
+        for (int i = 0; i < 9 && step(game, List.of()).orElseThrow().moved(); i++) assertTrue(game.y > 50);
+        assertFalse(step(game, List.of()).orElseThrow().moved(), "its end");
     }
 
     /** A drag that touched down on a button could press it. */

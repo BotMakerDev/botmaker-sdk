@@ -289,7 +289,8 @@ public final class AreaSurvey {
     /**
      * Scrolls the area in {@code box} of {@code before} on by one jump, down a list or across a row, touching down on
      * none of {@code off}: a drag that starts on a button may press it. Empty, with nothing done, when every place it
-     * could start is on one of them.
+     * could start is on one of them. A list down that the drag left where it was is given the wheel too, where the game
+     * has one ({@link Reach#wheels}): many a PC game's list takes no drag.
      */
     public static Optional<Step> step(Reach reach, BufferedImage before, Rect box, Axes axes, List<Rect> off) {
         Scroll drag = jump(Scroll.drag(axes.down() ? Order.NORTH : Order.WEST, 1, Duration.ZERO),
@@ -299,10 +300,18 @@ public final class AreaSurvey {
             int half = drag.px() / 2;
             Point over = axes.down() ? new Point(from.x(), from.y() - half) : new Point(from.x() - half, from.y());
             BufferedImage now = scrolled(reach, over, drag, before, box, axes);
-            return new Step(now, moved(before, now, box, axes));
+            if (moved(before, now, box, axes)) return new Step(now, true);
+            if (!axes.down() || !reach.wheels()) return new Step(now, false);
+            Scroll wheel = Scroll.wheel(box.height() < WHEEL_PX ? -1 : WHEEL_NOTCHES);
+            BufferedImage turned = scrolled(reach, from, wheel, now, box, axes);
+            return new Step(turned, moved(now, turned, box, axes));
         });
     }
 
+    /** How a {@link #step} turns the wheel, down. */
+    private static final int WHEEL_NOTCHES = -3;
+    /** The box under this height, in pixels, is given one notch: three may pass rows over that no part then shows. */
+    private static final int WHEEL_PX = 400;
     /** How many places are tried each way for the start of a {@link #step}. */
     private static final int STARTS = 24;
     /** How far a step's drag starts from what it keeps off, in pixels: a finger lands on more than its point. */

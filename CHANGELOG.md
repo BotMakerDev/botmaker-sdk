@@ -33,6 +33,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   amount with cents (*8.99*, or *SO.99* as it may be read) refuses a press now even when its currency sign is not read.
   A currency sign that only the enlarged read finds counts with a digit beside it, since it may be a coin. Each such read takes about a
   third of a second, and a shop's button whose words are still not read is left to you.
+- **An explore run turns the wheel over a PC game's list that a drag does not move.** Such a list was taken as read to its
+  end. On an emulator's phone it only drags, as before.
 - The launch target lists a command line by its program's name, the whole command smaller under it.
 - **Each account does its own dailies.** What a run did was kept for the device it played on, so a second account on the
   same device found its daily already done. It is kept for the account now, and follows it to another device; a bot with

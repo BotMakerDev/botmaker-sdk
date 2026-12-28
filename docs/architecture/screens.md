@@ -794,7 +794,8 @@ only channel.
   the list on by half its box (`AreaSurvey.step`) and stops for the Reader (`UNMAPPED_INPUT`, place `<SCREEN>#rows N`)
   where words show that it had not read in that box; digits do not count. `ListRows` holds how far each list was read:
   it ends when a scroll moves nothing, or after 8 scrolls a visit and 24 a run. The drag starts on no line of text and
-  on no input of the screen, refused or not; with no such place, or the text unread, nothing is dragged. A screen come
+  on no input of the screen, refused or not; with no such place, or the text unread, nothing is dragged. A list of a
+  PC game that the drag did not move is given the wheel at the same point (`Reach.wheels`). A screen come
   back to has its list scrolled again for an input out of view. **The map does not hold the list**: outside the run, a
   walk through a row out of view does not scroll to it, until the list is an area (§ Scrolling areas).
 - **A shop's door** (2026-12-28, `PressTag.DOOR`): a button that joins buying to another thing done in a shop, shows

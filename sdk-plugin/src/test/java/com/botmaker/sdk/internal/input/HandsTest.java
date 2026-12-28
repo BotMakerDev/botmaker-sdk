@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.input;
 
+import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
@@ -24,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +51,17 @@ class HandsTest {
         return new Hands.InSession((PrivateSession) Proxy.newProxyInstance(HandsTest.class.getClassLoader(),
                 new Class<?>[]{PrivateSession.class},
                 (self, method, args) -> method.getName().equals("controller") ? controller : null), null);
+    }
+
+    /** A finger is all a phone takes, shown on a private display or not; a window of this PC has the wheel. */
+    @Test
+    void onlyAWindowOfThisPcTakesTheWheel() {
+        CaptureSource phone = (CaptureSource) Proxy.newProxyInstance(HandsTest.class.getClassLoader(),
+                new Class<?>[]{CaptureSource.class}, (self, method, args) -> null);
+
+        assertTrue(onDisplay(controller).wheels());
+        assertFalse(new Hands.InSession(null, phone).wheels());
+        assertFalse(new Hands.OnEmulator(phone).wheels());
     }
 
     @Test

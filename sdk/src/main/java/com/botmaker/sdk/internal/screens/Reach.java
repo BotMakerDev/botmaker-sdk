@@ -750,6 +750,14 @@ public interface Reach {
     /** Presses at {@code from}, moves to {@code to} over {@code time}, and lets go. */
     void drag(Point from, Point to, Duration time);
 
+    /**
+     * Whether what is played takes a mouse's wheel: a PC game's window does, a phone's screen takes a finger. By default
+     * it is not known, so no wheel is turned on a guess.
+     */
+    default boolean wheels() {
+        return false;
+    }
+
     /** {@code scroll} done once over {@code over}: the wheel turned there, or the pointer dragged from there. */
     default void scroll(Point over, Scroll scroll) {
         if (scroll.drag() == null) {

@@ -57,6 +57,16 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
 
     void scroll(int x, int y, int amount);
 
+    /** Whether the game takes a mouse's wheel: a window of this PC does, an emulator's phone takes a finger. */
+    default boolean wheels() {
+        return switch (this) {
+            case InSession(PrivateSession ignored, CaptureSource emulator) -> emulator == null;
+            case OnEmulator ignored -> false;
+            case OnDesktop ignored -> true;
+            case InWindow ignored -> true;
+        };
+    }
+
     /** Presses at ({@code fromX}, {@code fromY}), glides to ({@code toX}, {@code toY}) over {@code ms}, and lets go. */
     void drag(int fromX, int fromY, int toX, int toY, long ms);
 

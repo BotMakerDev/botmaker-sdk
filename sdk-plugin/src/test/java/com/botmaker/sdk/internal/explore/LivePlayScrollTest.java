@@ -37,6 +37,8 @@ class LivePlayScrollTest {
         /** Where every picture is found; null: nowhere. */
         Rect found;
         final List<Point> starts = new ArrayList<>();
+        final List<Integer> turns = new ArrayList<>();
+        boolean wheels;
         long now;
 
         @Override
@@ -67,7 +69,14 @@ class LivePlayScrollTest {
         public void type(String text, boolean clears, boolean submits) {}
 
         @Override
-        public void scroll(Point at, int notches) {}
+        public void scroll(Point at, int notches) {
+            turns.add(notches);
+        }
+
+        @Override
+        public boolean wheels() {
+            return wheels;
+        }
 
         @Override
         public void drag(Point from, Point to, Duration time) {
@@ -99,6 +108,16 @@ class LivePlayScrollTest {
         Still game = new Still();
         assertEquals(Optional.of(false), scroll(game));
         assertEquals(1, game.starts.size());
+        assertTrue(game.turns.isEmpty(), "a phone has no wheel");
+    }
+
+    @Test
+    void aListOfAPcGameThatNoDragMovesIsGivenTheWheel() {
+        Still game = new Still();
+        game.wheels = true;
+        assertEquals(Optional.of(false), scroll(game));
+        assertEquals(1, game.starts.size(), "the drag first");
+        assertEquals(List.of(-3), game.turns);
     }
 
     @Test
