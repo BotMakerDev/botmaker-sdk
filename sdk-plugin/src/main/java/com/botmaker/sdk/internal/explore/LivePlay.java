@@ -486,7 +486,8 @@ public final class LivePlay implements ExploreLoop.Play {
     }
 
     /**
-     * The text of {@code frame} near {@code places}, all of it with none.
+     * The text of {@code frame} near {@code places}, all of it with none. Each place is read closer too: a read of the
+     * whole frame misses most labels and prices on coloured buttons ({@link Reach#readClose}).
      *
      * @throws Reach.TextUnread when it could not be read
      */
@@ -495,7 +496,9 @@ public final class LivePlay implements ExploreLoop.Play {
         List<TextResult> text = reach.read(frame);
         List<TextResult> near = places.isEmpty() ? text : places.stream()
                 .flatMap(place -> Guards.near(place, text).stream()).distinct().toList();
-        return new Guards.Around(near, front.get(), at, Beside.of(frame, places));
+        List<TextResult> closer = places.stream()
+                .flatMap(place -> Guards.near(place, reach.readClose(frame, place)).stream()).distinct().toList();
+        return new Guards.Around(near, closer, front.get(), at, Beside.of(frame, places));
     }
 
     @Override

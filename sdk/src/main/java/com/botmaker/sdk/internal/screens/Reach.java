@@ -44,6 +44,7 @@ import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.host.RunHost;
+import com.botmaker.sdk.internal.ocr.CloseRead;
 import com.botmaker.sdk.internal.ocr.LineMatch;
 import com.botmaker.sdk.internal.ocr.OcrEngine;
 import com.botmaker.sdk.internal.vision.DigitReader;
@@ -227,6 +228,20 @@ public interface Reach {
     static List<TextResult> ocr(BufferedImage image) {
         try {
             return OcrEngine.recognize(image, Text.DEFAULT_OPTIONS);
+        } catch (RuntimeException e) {
+            throw new TextUnread(e);
+        }
+    }
+
+    /**
+     * The lines of text on {@code place} of {@code frame} and beside it, each where it is on the frame, read closer than
+     * {@link #read} does ({@link CloseRead}): for a press, where a price missed is a press that may spend.
+     *
+     * @throws TextUnread when the read fails
+     */
+    default List<TextResult> readClose(BufferedImage frame, Rect place) {
+        try {
+            return CloseRead.around(frame, place);
         } catch (RuntimeException e) {
             throw new TextUnread(e);
         }

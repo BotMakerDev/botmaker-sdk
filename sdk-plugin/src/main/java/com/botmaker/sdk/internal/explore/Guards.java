@@ -17,7 +17,9 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Whether a run exploring on its own may press an input now (spec §4, 2026-11-09). The guards are general, not a
@@ -53,10 +55,12 @@ public final class Guards {
      * @param at         the screen tree's nodes under the press point, smallest first; empty without a tree
      * @param unread     whether the text could not be read: {@code text} is then empty, and says nothing
      * @param beside     the picture the text was read in; empty when the press has no place of its own
+     * @param closer     what a closer read of the input's place found near it, over and above {@code text}
      */
     public record Around(List<TextResult> text, Foreground foreground, List<UiNode> at, boolean unread,
-                         Optional<Beside> beside) {
+                         Optional<Beside> beside, List<TextResult> closer) {
         public Around {
+            closer = closer == null ? List.of() : List.copyOf(closer);
             text = text == null ? List.of() : List.copyOf(text);
             foreground = foreground == null ? Foreground.UNKNOWN : foreground;
             at = at == null ? List.of() : List.copyOf(at);
@@ -70,12 +74,23 @@ public final class Guards {
 
         /** What is around a press whose text was read in {@code beside}. */
         public Around(List<TextResult> text, Foreground foreground, List<UiNode> at, Optional<Beside> beside) {
-            this(text, foreground, at, false, beside);
+            this(text, List.of(), foreground, at, beside);
+        }
+
+        /** The same, {@code closer} read too. */
+        public Around(List<TextResult> text, List<TextResult> closer, Foreground foreground, List<UiNode> at,
+                      Optional<Beside> beside) {
+            this(text, foreground, at, false, beside, closer);
+        }
+
+        /** Every line read, by either read. */
+        List<TextResult> lines() {
+            return Stream.concat(text.stream(), closer.stream()).distinct().toList();
         }
 
         /** What is around a press whose text could not be read: a free press is refused. */
         public static Around unread(Foreground foreground, List<UiNode> at) {
-            return new Around(List.of(), foreground, at, true, Optional.empty());
+            return new Around(List.of(), foreground, at, true, Optional.empty(), List.of());
         }
     }
 
@@ -185,9 +200,9 @@ public final class Guards {
         if (around.unread()) {
             return new Refusal(Kind.TEXT, "The text beside it could not be read; it may spend: say spends or never.");
         }
-        for (TextResult read : around.text()) {
+        for (TextResult read : around.lines()) {
             String text = read.text() == null ? "" : read.text();
-            Optional<String> hit = hit(text);
+            Optional<String> hit = around.text().contains(read) ? hit(text) : hitCloser(text);
             if (hit.isPresent()) {
                 return new Refusal(Kind.TEXT, "\"" + text.strip() + "\" beside it has " + hit.get()
                         + "; it may spend: say spends or never.");
@@ -196,16 +211,50 @@ public final class Guards {
         return PRESS;
     }
 
-    /** What in {@code text} refuses a free press: a currency sign, or one of the author's words. */
+    /**
+     * An amount with cents ({@code 8.99}, {@code 4,99}): a price whose currency sign was read as something else, as a
+     * euro sign is ({@code «8.99}). Not a factor, a share or a short count: {@code x1.25}, {@code 1.25x}, {@code 12.50%},
+     * {@code 3.25M}.
+     */
+    private static final Pattern CENTS = Pattern.compile(
+            "(?<![\\p{N}.,xX×])\\p{N}{1,4}[.,]\\p{N}{2}(?![\\p{N}%xX×kKmMbB]|[.,]\\p{N})");
+
+    /**
+     * A text that is a price alone, its sign or some digits read as letters ({@code SO.99} for $0.99, {@code S9II.I9}):
+     * S, O, l and I stand for $, 0 and 1. The whole text, so a word that ends a sentence is none.
+     */
+    private static final Pattern MISREAD = Pattern.compile(
+            "[^\\p{L}\\p{N}]*[\\p{N}SOolI|]{1,5}[.,](?=.?\\p{N})[\\p{N}OolI|]{2}[^\\p{L}\\p{N}%]*");
+    /** A plain number: {@link #CENTS} alone says which of those is a price. */
+    private static final Pattern PLAIN = Pattern.compile("[^SOolI|]*");
+
+    /** What in {@code text} refuses a free press: a currency sign, an amount with cents, or one of the author's words. */
     Optional<String> hit(String text) {
         for (int at = 0; at < text.length(); ) {
             int c = text.codePointAt(at);
             if (Character.getType(c) == Character.CURRENCY_SYMBOL) return Optional.of("the currency sign " + Character.toString(c));
             at += Character.charCount(c);
         }
+        Matcher cents = CENTS.matcher(text);
+        if (cents.find()) return Optional.of("the amount " + cents.group());
+        if (MISREAD.matcher(text).matches() && !PLAIN.matcher(text).matches()) {
+            return Optional.of("what looks like a price");
+        }
         return words.stream().filter(word -> word.whole().matcher(text).find())
                 .map(word -> "the word \"" + word.said() + "\"")
                 .findFirst();
+    }
+
+    /** A digit, or a word all of letters that {@link #MISREAD} takes for some ({@code SOO}). */
+    private static final Pattern DIGITS = Pattern.compile("\\p{N}|(?<!\\p{L})[SOolI]+(?!\\p{L})");
+
+    /**
+     * As {@link #hit}, for a text only the closer read found. That read takes a coin or an arrow for a lone sign
+     * ({@code ¢}), so a sign with no digit beside it says nothing here. A price whose every digit is misread
+     * ({@code $ SHY}) passes by this.
+     */
+    Optional<String> hitCloser(String text) {
+        return hit(DIGITS.matcher(text).find() ? text : text.replaceAll("\\p{Sc}", " "));
     }
 
     /** Whether {@code node} is an app's text field: one a tap only focuses, filled by what is typed after it. */

@@ -15,10 +15,13 @@ import com.botmaker.sdk.plugin.types.ScreenTypes;
 import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.shared.emulator.tree.UiNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.awt.Rectangle;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -69,6 +72,43 @@ class GuardsTest {
     void yenSymbolRefuses() {
         assertEquals(Guards.Kind.TEXT, check(Button.of(OK).free(), "¥ 980"));
         assertEquals(Guards.Kind.TEXT, check(Button.of(OK).free(), "₹99"), "any currency sign, not a listed few");
+    }
+
+    /** A price whose sign was read as something else, as a euro sign is. */
+    @ParameterizedTest
+    @ValueSource(strings = {"«8.99", "4,99", "SS 14.99", "Buy 0.99", "SO.99", "S4.9O", "(l.99)", "S9II.I9)"})
+    void anAmountWithCentsRefuses(String text) {
+        assertEquals(Guards.Kind.TEXT, check(Button.of(OK).free(), text));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x1.25", "1.25x", "12.50%", "3.25M", "1.2.34", "1,000", "12.5", "Level 12", "10:45",
+            "1.2", "v1.2.5", "1O:45", "SO.9", "Oil.", "SOS", "I.", "Is 10. 25 to go", "SO.99%", "lO.OO", "x1O.25"})
+    void anotherNumberDoesNot(String text) {
+        assertEquals(Guards.Kind.NONE, check(Button.of(OK).free(), text));
+    }
+
+    /** The closer read takes a coin for a lone sign: only with a digit is it a price there. The whole read is strict. */
+    @ParameterizedTest
+    @ValueSource(strings = {"¢", "“ ¢ >>", "¢ Go", "€ Collect"})
+    void aLoneSignOfTheCloserReadIsAnIcon(String text) {
+        assertEquals(Guards.Kind.NONE, checkCloser(List.of(), text));
+        assertEquals(Guards.Kind.TEXT, checkCloser(List.of(text), text), "seen by both reads");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"$4,99", "₹99", "$ SOO", "$S", "SO.99", "Delete"})
+    void aPriceOrAWordOfTheCloserReadRefuses(String text) {
+        assertEquals(Guards.Kind.TEXT, checkCloser(List.of(), text));
+    }
+
+    private static Guards.Kind checkCloser(List<String> whole, String closer) {
+        return GUARDS.check(Button.of(OK).free(), new Guards.Around(whole.stream().map(GuardsTest::read).toList(),
+                List.of(read(closer)), IN_GAME, List.of(), Optional.empty())).kind();
+    }
+
+    private static TextResult read(String text) {
+        return new TextResult(text, new Rect(0, 0, 1, 1), 90, TextResult.Level.LINE);
     }
 
     @Test

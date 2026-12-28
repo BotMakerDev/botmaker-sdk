@@ -26,6 +26,12 @@ final class Door {
             "\\b(payment|card number|credit card|debit card|cvv|cvc|google play|app store|paypal|billing|"
                     + "(1|one)[ -]tap buy)\\b", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * A letter alone before the words: a button's icon, read as one ({@code A Buy and sell}). A digit is no icon: it may
+     * be an amount.
+     */
+    private static final Pattern ICON = Pattern.compile("^[^\\p{L}\\p{N}\\p{Sc}]*\\p{L}\\s+");
+
     private Door() {}
 
     /**
@@ -39,7 +45,7 @@ final class Door {
             return Optional.of("its name does not say it leads to more than a purchase");
         }
         List<String> read = around.unread() ? List.of()
-                : around.text().stream().map(TextResult::text).filter(text -> text != null && !text.isBlank()).toList();
+                : around.lines().stream().map(TextResult::text).filter(text -> text != null && !text.isBlank()).toList();
         if (read.stream().noneMatch(Frontier::buys)) {
             return Optional.of("its words could not be read, so nothing says it shows no price");
         }
@@ -47,7 +53,7 @@ final class Door {
             if (AMOUNT.matcher(text).find()) {
                 return Optional.of("\"" + text.strip() + "\" on or beside it is an amount");
             }
-            if (Frontier.denied(text) && !Frontier.mayBeDoor(text)) {
+            if (Frontier.denied(text) && !Frontier.mayBeDoor(ICON.matcher(text).replaceFirst(""))) {
                 return Optional.of("\"" + text.strip() + "\" on or beside it is a purchase, or cannot be undone");
             }
         }

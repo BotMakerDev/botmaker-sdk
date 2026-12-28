@@ -805,6 +805,12 @@ only channel.
   sign. Text that cannot be read refuses it. When a payment sheet shows after the press, or the game is no longer in
   front, a walk makes no other press (`ExploreLoop.behindDoor`), the run goes back, and the button is the person's for
   good: `PressTag.LEFT`, the run's own tag, which no later rank or try takes back, in later runs either.
+- **The text beside a press is read twice** (2026-12-28): from the whole frame, and from the button's own place enlarged
+  (`CloseRead`), which finds the labels and prices on coloured buttons that the first misses. `Guards` refuses a free
+  press for a currency sign, an amount with cents (`8.99`), a text that is a misread price alone (`SO.99`), or one of
+  `GUARD_WORDS`. A sign the enlarged read alone finds counts only with a digit in the same text, as it takes a coin or an
+  arrow for a lone `¢`. **Known gap**: a price whose every digit is misread (`$ SHY`), or that neither read finds, is
+  pressed when the AI marked its button `free`. `Door` takes any digit or sign of either read as a price.
 - **Each worker's session streams** (2026-11-24): `claude` runs with `--output-format stream-json`, each line written
   as it comes to `Journal.workerLog(stopId)` (`explore/<run>/workers/<stopId>.log`), every session of a stop one
   after the other; `WorkerLog.read(path, from)` reads on from an offset as typed lines (start, thinking, said, tool

@@ -11,6 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,6 +66,16 @@ class DoorTest {
         assertTrue(!door("buyOrTrade", read("Buy or trade", line)), line);
     }
 
+    /** The icon of a button is read as a letter before its words. */
+    @Test
+    void anIconReadAsALetterIsNoOtherWord() {
+        assertTrue(door("buyOrTrade", read("A Buy or trade")));
+        assertTrue(door("buyOrTrade", read("@ A Buy or trade")));
+        assertTrue(!door("buyOrTrade", read("7 Buy or trade")), "a digit may be an amount");
+        assertTrue(!door("buyOrTrade", read("Buy or trade", "A Buy")));
+        assertTrue(!door("buyOrTrade", read("Buy or trade", "A Buy now")));
+    }
+
     @Test
     void wordsThatWereNotReadRefuseIt() {
         assertTrue(!door("buyOrTrade", read()));
@@ -84,5 +95,16 @@ class DoorTest {
     void aPaymentSheetIsToldByItsWords() {
         assertEquals("Add payment method", Door.paying(List.of("Harbour", " Add payment method ")).orElseThrow());
         assertTrue(Door.paying(List.of("Buy or trade", "Cards", "Potions")).isEmpty());
+    }
+
+    /** A door is judged by both reads alike: a lone sign, which may be an icon, leaves it to the person. */
+    @Test
+    void aLoneSignOfTheCloserReadIsNoDoor() {
+        TextResult name = new TextResult("Buy and sell", new Rect(0, 0, 1, 1), 90, TextResult.Level.LINE);
+        TextResult sign = new TextResult("¢", new Rect(0, 0, 1, 1), 90, TextResult.Level.LINE);
+        assertTrue(Door.refusal("buyOrTrade", FREE, false, new Guards.Around(List.of(), List.of(name),
+                Foreground.UNKNOWN, List.of(), Optional.empty())).isEmpty());
+        assertTrue(Door.refusal("buyOrTrade", FREE, false, new Guards.Around(List.of(name), List.of(sign),
+                Foreground.UNKNOWN, List.of(), Optional.empty())).isPresent());
     }
 }

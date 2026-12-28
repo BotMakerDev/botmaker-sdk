@@ -28,6 +28,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   *Buy now*, *Confirm purchase*), or whose words cannot be read, is left to you as before. If a payment sheet or
   another app comes up after the press, the run presses nothing on it, goes back and leaves that button to you for
   good.
+- **An explore run reads the words of a button, and what is beside it, enlarged before it presses it.** The read of the
+  whole screen misses most words drawn on a button, a price among them, and a price nobody read refused nothing. An
+  amount with cents (*8.99*, or *SO.99* as it may be read) refuses a press now even when its currency sign is not read.
+  A currency sign that only the enlarged read finds counts with a digit beside it, since it may be a coin. Each such read takes about a
+  third of a second, and a shop's button whose words are still not read is left to you.
 - The launch target lists a command line by its program's name, the whole command smaller under it.
 - **Each account does its own dailies.** What a run did was kept for the device it played on, so a second account on the
   same device found its daily already done. It is kept for the account now, and follows it to another device; a bot with

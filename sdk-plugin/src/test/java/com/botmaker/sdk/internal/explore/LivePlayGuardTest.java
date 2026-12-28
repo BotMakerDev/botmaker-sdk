@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.picture;
@@ -66,6 +67,11 @@ class LivePlayGuardTest {
         public List<TextResult> read(BufferedImage image) {
             if (lines == null) throw new TextUnread(new IllegalStateException("no OCR"));
             return lines;
+        }
+
+        @Override
+        public List<TextResult> readClose(BufferedImage frame, Rect place) {
+            return List.of();
         }
 
         @Override
@@ -126,6 +132,27 @@ class LivePlayGuardTest {
         assertEquals(Guards.Kind.TEXT, asked(sheet, open, null));
         assertEquals(Guards.Kind.TEXT, asked(sheet, open, new Rect(100, 100, 60, 20)));
         assertEquals(Guards.Kind.NONE, asked(sheet, open, new Rect(100, 800, 60, 20)));
+    }
+
+    /** What only the closer read of the button's place sees refuses the press too; failed, it says nothing. */
+    @Test
+    void aPriceOnlyTheCloserReadSeesRefuses() {
+        Rect place = new Rect(300, 300, 200, 80);
+        Button open = Button.of(ANCHOR).free();
+        assertEquals(Guards.Kind.TEXT, asked(closer(() -> List.of(line("$9.99", 340, 330))), open, place));
+        assertEquals(Guards.Kind.NONE, asked(closer(() -> List.of(line("$9.99", 340, 700))), open, place));
+        assertEquals(Guards.Kind.TEXT, asked(closer(() -> {
+            throw new Reach.TextUnread(new IllegalStateException("no OCR"));
+        }), open, place));
+    }
+
+    private static Reach closer(Supplier<List<TextResult>> read) {
+        return new Sheet(List.of()) {
+            @Override
+            public List<TextResult> readClose(BufferedImage frame, Rect place) {
+                return read.get();
+            }
+        };
     }
 
     /** A dark frame with a light block of {@code size} at ({@code x}, {@code y}), as a price drawn there. */
