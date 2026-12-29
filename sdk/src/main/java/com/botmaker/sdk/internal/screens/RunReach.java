@@ -828,6 +828,17 @@ public final class RunReach implements Reach {
         ShadeFit.moved(new ShadeFit.Pointer(to, nowMs(), false, onDesktop(source)));
     }
 
+    @Override
+    public boolean dragHeld(Point from, Point to) {
+        CaptureSource source = Source.current();
+        if (!(source instanceof EmulatorSource device)) return false;
+        long began = nowMs();
+        if (!device.dragHeld(onScreen(source, from), onScreen(source, to))) return false;
+        IpcObserver.swiped(Surface.ofScreen(), onScreen(source, from), onScreen(source, to), nowMs() - began);
+        ShadeFit.moved(new ShadeFit.Pointer(to, nowMs(), false, false));
+        return true;
+    }
+
     /** The run's own verdict: every capture and input of the run counts, the walk's and the bot's. */
     @Override
     public Optional<String> frozen() {

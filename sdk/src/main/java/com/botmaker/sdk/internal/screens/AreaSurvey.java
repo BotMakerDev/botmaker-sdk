@@ -13,18 +13,22 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A scrolling area surveyed on the game (2026-11-28): scrolled once to find its box by what moved and what stayed,
  * then taken as still views one jump apart to its end, each view the box's crop once the game held still, and scrolled
  * back to where it started. Views are never stitched (2026-12-08): a game whose layers scroll at different speeds
  * (Home's island, its sky slower than its ground) has no one content to stitch. A list goes one way; a two-way area
- * goes in rows, across to the end, a jump down, back across, until a jump down moves nothing. It acts only through
+ * is walked from view to view, wherever one shows something on a side ({@link Grid}). It acts only through
  * {@link Reach}, so a run and a tool survey alike.
  */
 public final class AreaSurvey {
@@ -41,7 +45,7 @@ public final class AreaSurvey {
     private AreaSurvey() {
     }
 
-    /** A view's place among the area's views: {@code (0, 0)} the start, columns across, rows down. */
+    /** A view's place among the area's views: columns across from the leftmost, rows down from the top. */
     public record View(int column, int row) {
     }
 
@@ -144,14 +148,15 @@ public final class AreaSurvey {
                     lead.size() - 1 + leg.scrolls(), axes);
             return new Surveyed(views, box, leg.ended(), first, back, null);
         }
-        return new Grid(reach, over, scroll, box, most, views, lead.getLast()).surveyed(first);
+        return new Grid(reach, over, scroll, box, most, lead.getLast()).surveyed(first);
     }
 
     /**
-     * The walk of a two-way area, row by row from where it starts. A jump between two empty views looks like one that
-     * moved nothing, and content shaped like a star (Space Clicker's talent tree, 2026-12-29) has empty corners: so a
-     * jump inside the columns already seen counts as made whatever it shows, and only one past them ends a row. Each
-     * way down starts from a view that showed something, so one that changes nothing there is the area's end.
+     * The walk of a two-way area, from view to view: to the nearest place not seen yet beside a view that shows something
+     * on that side, until none is left. Content shaped like a star (Space Clicker's talent tree, 2026-12-29) has empty
+     * corners, and walked row by row they took most of the time: here no jump goes into one. A jump toward something
+     * that changes nothing is the area's edge, so blank ground is never taken for it. What stands apart from the rest by
+     * more than half a box of blank ground is not found.
      */
     private static final class Grid {
         private final Reach reach;
@@ -159,141 +164,205 @@ public final class AreaSurvey {
         private final Scroll scroll;
         private final Rect box;
         private final int most;
-        private final Map<View, BufferedImage> views;
+        private final Map<View, BufferedImage> views = new LinkedHashMap<>();
+        private final Blank blank;
         private final BufferedImage start;
         private BufferedImage last;
-        private int column;
-        private int row;
-        /** Whether the view the game is on shows nothing, as far as the last jump tells. */
-        private boolean onEmpty;
-        /** The columns seen so far, in any row. */
-        private int least;
-        private int greatest;
+        private View at = new View(0, 0);
+        /** The ways that lead no further: a view's edge of the area, or one past {@link #most}. */
+        private final Set<Way> shut = new HashSet<>();
+        /** What the jump onto an edge's view moved, where the edge stopped it short: the jump off it is as long. */
+        private final Map<Way, Integer> cutShort = new HashMap<>();
+        /** Whether a view shows something on a side, as far as what stays in place is known. */
+        private final Map<Way, Boolean> shows = new HashMap<>();
+        private boolean ended = true;
 
-        Grid(Reach reach, Point over, Scroll scroll, Rect box, int most, Map<View, BufferedImage> views,
-             BufferedImage start) {
+        /** Going {@code order} from {@code from}. */
+        private record Way(View from, Order order) {
+            View to() {
+                return switch (order) {
+                    case WEST -> new View(from.column() + 1, from.row());
+                    case EAST -> new View(from.column() - 1, from.row());
+                    case NORTH -> new View(from.column(), from.row() + 1);
+                    default -> new View(from.column(), from.row() - 1);
+                };
+            }
+        }
+
+        Grid(Reach reach, Point over, Scroll scroll, Rect box, int most, BufferedImage start) {
             this.reach = reach;
             this.over = over;
             this.scroll = scroll;
             this.box = box;
             this.most = most;
-            this.views = views;
             this.start = start;
             this.last = start;
+            BufferedImage view = crop(start, box);
+            this.blank = new Blank(view);
+            views.put(at, view);
         }
 
         Surveyed surveyed(BufferedImage first) {
-            views.put(new View(0, 0), crop(start, box));
-            boolean ended = true;
-            boolean downEnded = false;
-            Order across = Order.WEST;
-            while (true) {
-                // The near end first: a row may reach further that way than the one above it.
-                ended &= sweep(opposite(across));
-                ended &= sweep(across);
-                if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-                toContent(across);
-                if (row >= most) break;
-                if (!jumped(Order.NORTH)) {
-                    downEnded = true;
-                    break;
-                }
-                row++;
-                onEmpty = false;
-                keep();
-                across = opposite(across);
+            for (Optional<Way> next = next(); next.isPresent() && !Wait.stopped(reach); next = next()) {
+                go(next.get().from());
+                if (!Wait.stopped(reach)) explore(next.get());
             }
             if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-            boolean back = home();
-            return new Surveyed(fromZero(views, views.keySet().stream().mapToInt(View::column).min().orElse(0)), box,
-                    ended && downEnded, first, back, null);
+            go(new View(0, 0));
+            boolean back = !moved(start, last, box, Axes.BOTH);
+            return new Surveyed(fromZero(views), box, ended, first, back, null);
         }
 
-        /** Jumps {@code way} once: whether the box changed. */
-        private boolean jumped(Order way) {
-            BufferedImage now = scrolled(reach, over, jump(scroll, way, box), last, box, Axes.BOTH);
+        /** The way to a place not seen yet that costs the fewest jumps, or none when all that shows was followed. */
+        private Optional<Way> next() {
+            Way best = null;
+            for (Map.Entry<View, BufferedImage> view : views.entrySet()) {
+                for (Order order : List.of(Order.WEST, Order.EAST, Order.NORTH, Order.SOUTH)) {
+                    Way way = new Way(view.getKey(), order);
+                    if (views.containsKey(way.to()) || shut.contains(way)) continue;
+                    if (best != null && far(way.from()) >= far(best.from())) continue;
+                    if (shows.computeIfAbsent(way, w -> blank.shows(view.getValue(), w.order()))) best = way;
+                }
+            }
+            return Optional.ofNullable(best);
+        }
+
+        private int far(View view) {
+            return Math.abs(view.column() - at.column()) + Math.abs(view.row() - at.row());
+        }
+
+        /** Jumps {@code way}, from its view, and keeps what shows there; shut when nothing moved. */
+        private void explore(Way way) {
+            if (beyond(way.to())) {
+                shut.add(way);
+                ended = false;
+                return;
+            }
+            BufferedImage was = last;
+            if (!jumped(way.order(), half(way.order()))) {
+                shut.add(way);
+                return;
+            }
+            at = way.to();
+            BufferedImage view = crop(last, box);
+            views.put(at, view);
+            if (blank.seen(view)) shows.clear();
+            FrameShift.shift(cut(was, box), cut(last, box), Axes.BOTH)
+                    .map(shift -> way.order() == Order.WEST || way.order() == Order.EAST ? shift.x() : shift.y())
+                    .map(Math::abs).filter(px -> px > 0 && px < half(way.order()) * 9 / 10)
+                    .ifPresent(px -> cutShort.put(new Way(at, opposite(way.order())), px));
+        }
+
+        /** Whether {@code view} would make the views span more than {@link #most} jumps one way. */
+        private boolean beyond(View view) {
+            return views.keySet().stream().anyMatch(seen -> Math.abs(seen.column() - view.column()) > most
+                    || Math.abs(seen.row() - view.row()) > most);
+        }
+
+        /** To {@code view}, across first: the area is a rectangle, so no way between two of its views leaves it. */
+        private void go(View view) {
+            while (!at.equals(view) && !Wait.stopped(reach)) {
+                Order order = view.column() > at.column() ? Order.WEST : view.column() < at.column() ? Order.EAST
+                        : view.row() > at.row() ? Order.NORTH : Order.SOUTH;
+                Way way = new Way(at, order);
+                jumped(order, cutShort.getOrDefault(way, half(order)));
+                at = way.to();
+            }
+        }
+
+        private int half(Order way) {
+            return jump(scroll, way, box).px();
+        }
+
+        /** Jumps {@code px} {@code way} once: whether the box changed. */
+        private boolean jumped(Order way, int px) {
+            BufferedImage now = scrolled(reach, over, slowly(scroll, way, px), last, box, Axes.BOTH);
             boolean moved = moved(last, now, box, Axes.BOTH);
             last = now;
             return moved;
         }
 
-        /**
-         * Goes {@code way} along the row until a jump past the columns seen changes nothing, each view that changed
-         * kept, and that jump taken back. False when the area is wider than {@link #most} jumps.
-         */
-        private boolean sweep(Order way) {
-            int by = way == Order.WEST ? 1 : -1;
-            // Told before the sweep: each view found widens the columns, and an area that never holds still had no end.
-            int jumps = most + greatest - least;
-            for (int i = 0; i < jumps && !Wait.stopped(reach); i++) {
-                int next = column + by;
-                if ((next < least || next > greatest) && greatest - least >= most) return false;
-                // On empty ground past every column seen: whether a jump there moved anything could not be told.
-                if (i > 0 && onEmpty && (next < least || next > greatest)) return true;
-                boolean moved = jumped(way);
-                if (!moved && (next < least || next > greatest)) {
-                    // Stopped at the edge, the way back moves the content; on empty ground it moves nothing either,
-                    // and the camera is at this column again.
-                    onEmpty = !jumped(opposite(way));
-                    if (!onEmpty) {
-                        column -= by;
-                        keep();
-                    }
-                    return true;
-                }
-                column = next;
-                onEmpty = !moved;
-                if (moved) keep();
-            }
-            return false;
-        }
-
-        /** Keeps the view the game is on, unless this column of the row has one. */
-        private void keep() {
-            views.putIfAbsent(new View(column, row), crop(last, box));
-            least = Math.min(least, column);
-            greatest = Math.max(greatest, column);
-        }
-
-        /**
-         * After a row swept {@code way}: back from its empty end to the first view that shows something. Where it ends on
-         * content, or shows nothing at all, it stays.
-         */
-        private void toContent(Order way) {
-            if (!onEmpty) return;
-            int by = way == Order.WEST ? 1 : -1;
-            while (column - by >= least && column - by <= greatest && !Wait.stopped(reach)) {
-                boolean moved = jumped(opposite(way));
-                column -= by;
-                if (moved) return;
-            }
-        }
-
         private static Order opposite(Order way) {
-            return way == Order.WEST ? Order.EAST : Order.WEST;
-        }
-
-        /** Back to the start by the jumps made, then on to its edge when that is not the view it began on. */
-        private boolean home() {
-            for (; row > 0 && !Wait.stopped(reach); row--) jumped(Order.SOUTH);
-            for (; column > 0 && !Wait.stopped(reach); column--) jumped(Order.EAST);
-            for (; column < 0 && !Wait.stopped(reach); column++) jumped(Order.WEST);
-            if (!moved(start, last, box, Axes.BOTH)) return true;
-            back(reach, over, jump(scroll, Order.SOUTH, box), last, box, 1, Axes.BOTH);
-            back(reach, over, jump(scroll, Order.EAST, box), reach.look().orElse(last), box, 1, Axes.BOTH);
-            // Begun part way along, an edge met on the way cost less than a jump: at the edge is not at the start.
-            return reach.look().filter(now -> !moved(start, now, box, Axes.BOTH)).isPresent();
+            return switch (way) {
+                case WEST -> Order.EAST;
+                case EAST -> Order.WEST;
+                case NORTH -> Order.SOUTH;
+                default -> Order.NORTH;
+            };
         }
     }
 
     /**
-     * {@code views} with each column moved by {@code -least}: a fling that went one jump further one way than the
-     * other leaves no column below zero.
+     * Tells blank ground in a two-way area's views: a part of one colour, but for what stays in place while the content
+     * moves (a button on top), which says nothing of the ground under it.
      */
-    private static Map<View, BufferedImage> fromZero(Map<View, BufferedImage> views, int least) {
-        if (least == 0) return views;
+    private static final class Blank {
+        /** One pixel in this many each way is looked at. */
+        private static final int STEP = 3;
+        /** How far a channel may be from the ground's: a video frame blurs its colours. */
+        private static final int NEAR = 16;
+        /** Of the pixels looked at, one in this many shows something: less is a video frame's noise. */
+        private static final int ONE_IN = 2000;
+
+        private final BufferedImage first;
+        /** The pixels looked at that were the same in every view so far, by row then column. */
+        private final boolean[][] fixed;
+        /** Whether no view but the first was seen: nothing is known to stay in place. */
+        private boolean alone = true;
+
+        Blank(BufferedImage first) {
+            this.first = first;
+            fixed = new boolean[(first.getHeight() + STEP - 1) / STEP][(first.getWidth() + STEP - 1) / STEP];
+        }
+
+        /** Takes a view in: whether what is known to stay in place changed. */
+        boolean seen(BufferedImage view) {
+            boolean changed = false;
+            for (int j = 0; j < fixed.length; j++) {
+                for (int i = 0; i < fixed[j].length; i++) {
+                    boolean same = (alone || fixed[j][i])
+                            && near(view.getRGB(i * STEP, j * STEP), first.getRGB(i * STEP, j * STEP));
+                    changed |= same != fixed[j][i];
+                    fixed[j][i] = same;
+                }
+            }
+            alone = false;
+            return changed;
+        }
+
+        /** Whether {@code view} shows something in its half that a drag {@code way} moves on from. */
+        boolean shows(BufferedImage view, Order way) {
+            int w = fixed[0].length;
+            int h = fixed.length;
+            int left = way == Order.WEST ? w / 2 : 0;
+            int right = way == Order.EAST ? w / 2 : w;
+            int top = way == Order.NORTH ? h / 2 : 0;
+            int bottom = way == Order.SOUTH ? h / 2 : h;
+            Map<Integer, Integer> counts = new HashMap<>();
+            for (int j = top; j < bottom; j++) {
+                for (int i = left; i < right; i++) {
+                    if (!fixed[j][i]) counts.merge(view.getRGB(i * STEP, j * STEP), 1, Integer::sum);
+                }
+            }
+            if (counts.isEmpty()) return false;
+            int ground = counts.entrySet().stream().max(Map.Entry.comparingByValue()).orElseThrow().getKey();
+            int shown = counts.entrySet().stream().filter(count -> !near(count.getKey(), ground))
+                    .mapToInt(Map.Entry::getValue).sum();
+            return shown * ONE_IN > (right - left) * (bottom - top);
+        }
+
+        private static boolean near(int a, int b) {
+            return Math.abs((a >> 16 & 255) - (b >> 16 & 255)) <= NEAR
+                    && Math.abs((a >> 8 & 255) - (b >> 8 & 255)) <= NEAR && Math.abs((a & 255) - (b & 255)) <= NEAR;
+        }
+    }
+
+    /** {@code views} counted from their leftmost column and their top row: a walk may begin anywhere. */
+    private static Map<View, BufferedImage> fromZero(Map<View, BufferedImage> views) {
+        int left = views.keySet().stream().mapToInt(View::column).min().orElse(0);
+        int top = views.keySet().stream().mapToInt(View::row).min().orElse(0);
         Map<View, BufferedImage> moved = new LinkedHashMap<>();
-        views.forEach((view, crop) -> moved.put(new View(view.column() - least, view.row()), crop));
+        views.forEach((view, crop) -> moved.put(new View(view.column() - left, view.row() - top), crop));
         return moved;
     }
 
@@ -364,26 +433,51 @@ public final class AreaSurvey {
 
     /**
      * {@code scroll} made once over {@code over}, and the game's frame once {@code box} held still: two looks alike
-     * inside it, after one that moved from {@code before} or once {@link #QUIET_MS} passed with nothing moved. The box
+     * inside it, after one that moved from {@code before} or once {@link #QUIET_MS} passed with nothing moved; one look
+     * is enough where it shows the content moved by a held drag's very length. The box
      * alone is watched: a small list still gliding after a swipe changes too little of the whole frame to tell. By the
      * scroll's settle, the last look taken.
      */
     static BufferedImage scrolled(Reach reach, Point over, Scroll scroll, BufferedImage before, Rect box,
                                           Axes axes) {
-        reach.scroll(from(over, scroll), scroll);
+        Point from = from(over, scroll);
+        // Held at its end a drag needs no slowness, and moves the content by its very length.
+        Point to = scroll.drag() == null ? null : Reach.dragEnd(from, scroll);
+        boolean exact = to != null && reach.dragHeld(from, to);
+        if (!exact) reach.scroll(from, scroll);
         long quiet = reach.nowMs() + QUIET_MS;
         BufferedImage[] last = {null};
         boolean[] changed = {false};
         Optional<BufferedImage> held = Wait.until(reach, reach.nowMs() + scroll.settle().toMillis(), () -> {
-            Optional<BufferedImage> now = reach.look();
+            // All of one colour is a capture gone wrong, not the game (Space Clicker, 2026-12-29: one black frame in a
+            // survey was kept as a view, and the walk lost its place).
+            Optional<BufferedImage> now = reach.look().filter(frame -> !plain(frame));
             if (now.isEmpty()) return Optional.empty();
             BufferedImage was = last[0];
             last[0] = now.get();
             if (!changed[0]) changed[0] = moved(before, now.get(), box, axes);
+            // Moved by the held drag's very length, it has arrived: a phone takes most of a second to give another look.
+            if (exact && was == null && FrameShift.shift(cut(before, box), cut(now.get(), box), axes)
+                    .filter(shift -> near(shift.x(), axes.across() ? to.x() - from.x() : 0)
+                            && near(shift.y(), axes.down() ? to.y() - from.y() : 0)).isPresent()) return now;
             boolean still = was != null && !moved(was, now.get(), box, axes);
             return still && (changed[0] || reach.nowMs() >= quiet) ? now : Optional.empty();
         });
         return held.orElse(last[0] == null ? before : last[0]);
+    }
+
+    /** Within the pixel a shift is read to. */
+    private static boolean near(int read, int dragged) {
+        return Math.abs(read - dragged) <= 1;
+    }
+
+    /** Whether {@code frame} is of one colour all over, one pixel in eight each way looked at. */
+    private static boolean plain(BufferedImage frame) {
+        int colour = frame.getRGB(0, 0);
+        for (int y = 0; y < frame.getHeight(); y += 8) {
+            for (int x = 0; x < frame.getWidth(); x += 8) if (frame.getRGB(x, y) != colour) return false;
+        }
+        return true;
     }
 
     /** What one {@link #step} did: the frame after it, and whether the content moved; it did not at the area's end. */

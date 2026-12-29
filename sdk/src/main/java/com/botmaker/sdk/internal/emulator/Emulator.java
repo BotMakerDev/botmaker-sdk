@@ -273,6 +273,50 @@ public final class Emulator implements CaptureSource, OwnInput {
         swipe(from.x(), from.y(), to.x(), to.y(), durationMs);
     }
 
+    /** Android 11, the first whose {@code input} presses, moves and lets go as steps of their own. */
+    static final int FIRST_HELD_DRAG_SDK = 30;
+
+    /** The device's API level, read once; negative before, 0 when it does not say. */
+    private volatile int apiLevel = -1;
+
+    /**
+     * Drags from {@code from} to {@code to} at once and holds still there before letting go, so nothing flings on:
+     * Space Clicker's talent tree moved by the drag's very length, 0.6 s a drag (2026-12-29), where a swipe has to go
+     * slowly for that. False, with nothing done, on an Android that cannot.
+     */
+    boolean dragHeld(Point from, Point to) {
+        if (from == null || to == null) return false;
+        if (apiLevel < 0) apiLevel = levelOf(device.getProp("ro.build.version.sdk"));
+        if (apiLevel < FIRST_HELD_DRAG_SDK) return false;
+        Debug.log("drag " + from.x() + "," + from.y() + " -> " + to.x() + "," + to.y() + ", held");
+        acted();
+        long began = System.nanoTime();
+        SystemDialogs.during(this, () -> device.shell(heldDrag(from, to)));
+        if (Bots.hasObservers()) {
+            Bots.fireSwipe(new SwipeEvent(Surface.of(this), from, to, (System.nanoTime() - began) / 1_000_000));
+        }
+        return true;
+    }
+
+    private static int levelOf(String property) {
+        try {
+            return Integer.parseInt(property.strip());
+        } catch (NumberFormatException unsaid) {
+            return 0;
+        }
+    }
+
+    /** One command, so the finger is let go even when the connection drops on the way. */
+    static String heldDrag(Point from, Point to) {
+        Point half = new Point((from.x() + to.x()) / 2, (from.y() + to.y()) / 2);
+        return step("DOWN", from) + step("MOVE", half) + step("MOVE", to) + "sleep 0.05; " + step("MOVE", to)
+                + step("UP", to);
+    }
+
+    private static String step(String action, Point at) {
+        return "input motionevent " + action + " " + at.x() + " " + at.y() + "; ";
+    }
+
     /** The last frame's height; 0 before the first one. */
     private volatile int frameHeight;
 

@@ -61,6 +61,13 @@ class AreaSurveyTest {
         /** A patch inside the box that changes on every look, as a game's clouds and characters do; off: none. */
         boolean animated;
         boolean headerLit;
+        /** A button that stays in place over the content. */
+        boolean button;
+        /** Whether a drag can be held at its end; those that were. */
+        boolean holds;
+        int held;
+        /** The look that comes back all black, as a phone's capture did once; 0: none. */
+        int black;
         int looks;
         /** The drags' ends that fell off the frame, where a phone drops the touch. */
         int offFrame;
@@ -89,11 +96,13 @@ class AreaSurveyTest {
                 }
             }
             looks++;
+            if (looks == black) return Optional.of(new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB));
             if (headerLit) {
                 // The header's lights change at each look, as Home's top bar does at night.
                 int v = 30 + looks * 53 % 200;
                 for (int j = 5; j < TOP - 5; j++) for (int i = 0; i < W; i++) frame.setRGB(i, j, v << 16 | v << 8 | v);
             }
+            if (button) for (int j = TOP + 20; j < TOP + 60; j++) for (int i = 20; i < 70; i++) frame.setRGB(i, j, 0xF08090);
             if (animated) {
                 int v = 40 + looks * 37 % 180;
                 for (int j = TOP + 20; j < TOP + 44; j++) for (int i = 20; i < 44; i++) frame.setRGB(i, j, v << 16 | v << 8 | v);
@@ -112,6 +121,14 @@ class AreaSurveyTest {
             this.from = from;
             if (wheelOnly) return;
             move(from.x() - to.x(), from.y() - to.y());
+        }
+
+        @Override
+        public boolean dragHeld(Point from, Point to) {
+            if (!holds) return false;
+            held++;
+            drag(from, to, Duration.ZERO);
+            return true;
         }
 
         @Override
@@ -217,12 +234,7 @@ class AreaSurveyTest {
      */
     @Test
     void aTwoWayAreaShapedLikeAStarIsSeenToEachTip() {
-        int[][] star = plane(1500, 1700, 4);
-        for (int j = 0; j < star.length; j++) {
-            for (int i = 0; i < star[j].length; i++) {
-                if ((i < 600 || i >= 900) && (j < 680 || j >= 1020)) star[j][i] = 30;
-            }
-        }
+        int[][] star = star();
         Game game = new Game(star);
         game.x = 600;
         AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
@@ -238,6 +250,68 @@ class AreaSurveyTest {
         }
         assertTrue(surveyed.back(), "scrolled back to its start");
         assertEquals(new Point(600, 0), new Point(game.x, game.y), "back where it began");
+    }
+
+    /** The same begun at its middle, with a button that stays in place on top: no jump goes into an empty corner. */
+    @Test
+    void aTwoWayAreaIsWalkedFromItsMiddleWhereItShowsSomething() {
+        int[][] star = star();
+        Game game = new Game(star);
+        game.button = true;
+        game.x = 600;
+        game.y = 680;
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
+                Axes.BOTH, 30, null);
+        assertTrue(surveyed.found(), surveyed.why());
+        assertTrue(surveyed.ended());
+        for (AreaSurvey.View tip : List.of(new AreaSurvey.View(4, 0), new AreaSurvey.View(0, 4),
+                new AreaSurvey.View(8, 4), new AreaSurvey.View(4, 8))) {
+            assertTrue(surveyed.views().containsKey(tip), "view " + tip + " of " + surveyed.views().keySet());
+        }
+        assertFalse(surveyed.views().containsKey(new AreaSurvey.View(0, 0)), "an empty corner");
+        assertTrue(surveyed.back(), "scrolled back to its start");
+        assertEquals(new Point(600, 680), new Point(game.x, game.y), "back where it began");
+        assertTrue(game.scrolls < 2 * surveyed.views().size(), game.scrolls + " jumps, " + surveyed.views().size() + " views");
+    }
+
+    @Test
+    void aBlackCaptureIsNotAView() {
+        for (int black = 3; black < 30; black++) {
+            Game game = new Game(plane(700, 800, 4));
+            game.holds = true;
+            game.black = black;
+            AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
+                    Axes.BOTH, 20, null);
+            assertTrue(surveyed.found(), surveyed.why());
+            assertEquals(16, surveyed.views().size(), "black at look " + black);
+            assertTrue(surveyed.back(), "black at look " + black);
+            assertEquals(game.scrolls - 1, game.held, "every jump but the first, made before the box is known");
+        }
+    }
+
+    @Test
+    void aHeldDragThatWentItsLengthIsLookedAtOnce() {
+        Game slow = new Game(plane(700, 800, 4));
+        Game held = new Game(plane(700, 800, 4));
+        held.holds = true;
+        for (Game game : List.of(slow, held)) {
+            AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
+                    Axes.BOTH, 20, null);
+            assertEquals(16, surveyed.views().size());
+        }
+        assertEquals(slow.scrolls, held.scrolls);
+        assertTrue(held.looks <= slow.looks - 14, held.looks + " looks, " + slow.looks + " by slow drags");
+    }
+
+    /** Arms around a middle, one frame's area wide, and nothing in the corners. */
+    private static int[][] star() {
+        int[][] star = plane(1500, 1700, 4);
+        for (int j = 0; j < star.length; j++) {
+            for (int i = 0; i < star[j].length; i++) {
+                if ((i < 600 || i >= 900) && (j < 680 || j >= 1020)) star[j][i] = 30;
+            }
+        }
+        return star;
     }
 
     @Test

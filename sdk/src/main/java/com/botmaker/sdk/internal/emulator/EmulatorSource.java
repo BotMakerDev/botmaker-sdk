@@ -144,6 +144,12 @@ public final class EmulatorSource implements CaptureSource, ReadableSource, OwnI
         if (emu != null) emu.drag(onDevice(emu, from), onDevice(emu, to), durationMs);
     }
 
+    /** {@link #drag}, quick and held still at its end so nothing flings on; false, nothing done, where it cannot. */
+    public boolean dragHeld(Point from, Point to) {
+        Emulator emu = resolve();
+        return emu != null && emu.dragHeld(onDevice(emu, from), onDevice(emu, to));
+    }
+
     @Override
     public void scroll(Point at, int notches) {
         Emulator emu = resolve();

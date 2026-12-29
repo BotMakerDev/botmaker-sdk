@@ -70,6 +70,12 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
     /** Presses at ({@code fromX}, {@code fromY}), glides to ({@code toX}, {@code toY}) over {@code ms}, and lets go. */
     void drag(int fromX, int fromY, int toX, int toY, long ms);
 
+    /** {@link #drag}, quick and held still at its end so nothing flings on; false, nothing done, where it cannot. */
+    default boolean dragHeld(int fromX, int fromY, int toX, int toY) {
+        return this instanceof OnEmulator(CaptureSource emulator) && emulator instanceof EmulatorSource device
+                && device.dragHeld(new Point(fromX, fromY), new Point(toX, toY));
+    }
+
     /**
      * The private display's own pointer and keyboard, as a run's {@code Mouse} and {@code Keyboard} use them. Text
      * for an emulator's app shown there goes through the emulator's own text input, as a run types it: a key

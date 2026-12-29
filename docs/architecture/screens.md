@@ -467,8 +467,13 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   `<column>-<row>.png` in that folder (`Scrolling.viewFile`); a list down has views `(0, i)`, one across `(i, 0)`, a
   two-way area a column × row grid. `survey_area {screen, field, axes}` takes an area so (`AreaSurvey`), and a place
   in it names its view (`Inside.column`, `row`), across and down then fractions of that view's box. A jump is half
-  the box, dragged slowly (0.2 px/ms) and centred on it: a quick drag flings a game's camera on, its front layer runs
-  ahead of the finger, and a drag from the centre of a frame-wide box ends off the frame. A jump moved when its shift
+  the box, centred on it: a drag from the centre of a frame-wide box ends off the frame. On Android 11 and later it is a
+  quick drag held still before the finger lifts (`Reach.dragHeld`, `Emulator.heldDrag`), which moves the content by its
+  very length and is then looked at once; elsewhere it is slow (0.2 px/ms), as a quick drag flings a game's camera on
+  and its front layer runs ahead of the finger. A two-way area is walked from where it stands to the nearest place not
+  seen beside a view that shows something on that side (`AreaSurvey.Grid`), so its blank corners get no view and what
+  lies past more than half a box of blank ground is not found: begin with the area full of content, as the box is what
+  the first scroll moves. A look all of one colour is a failed capture and is taken again. A jump moved when its shift
   reads more than a pixel or more than a quarter of the box changed (`MOVED_SHARE`): layers at their own speeds under a fixed HUD
   read no shift. The survey places the area's held pictures and the screen's buttons its shot does not show (cut on
   a view before the area was surveyed, `AreaTools.strays`). Views are colours of one hour: at Home's night the right

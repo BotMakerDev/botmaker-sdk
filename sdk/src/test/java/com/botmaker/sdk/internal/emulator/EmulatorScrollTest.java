@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.emulator;
 
+import com.botmaker.sdk.api.geometry.Point;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -35,5 +36,12 @@ class EmulatorScrollTest {
     void anUnknownHeightBoundsTheTopOnly() {
         assertEquals(List.of(960), Emulator.swipeEnds(360, 5, 0));
         assertEquals(List.of(0, 120), Emulator.swipeEnds(360, -5, 0));
+    }
+
+    @Test
+    void aHeldDragStopsOnItsEndBeforeTheFingerIsLifted() {
+        assertEquals("input motionevent DOWN 810 1335; input motionevent MOVE 540 1335; "
+                + "input motionevent MOVE 270 1335; sleep 0.05; input motionevent MOVE 270 1335; "
+                + "input motionevent UP 270 1335; ", Emulator.heldDrag(new Point(810, 1335), new Point(270, 1335)));
     }
 }

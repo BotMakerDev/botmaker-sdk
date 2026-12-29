@@ -751,6 +751,14 @@ public interface Reach {
     void drag(Point from, Point to, Duration time);
 
     /**
+     * Drags from {@code from} to {@code to} at once and holds still there before letting go, so nothing flings on. False,
+     * with nothing done, where what is played has no such touch: by default.
+     */
+    default boolean dragHeld(Point from, Point to) {
+        return false;
+    }
+
+    /**
      * Whether what is played takes a mouse's wheel: a PC game's window does, a phone's screen takes a finger. By default
      * it is not known, so no wheel is turned on a guess.
      */
@@ -764,10 +772,15 @@ public interface Reach {
             scroll(over, scroll.notches());
             return;
         }
+        drag(over, dragEnd(over, scroll), scroll.time());
+    }
+
+    /** Where {@code scroll}'s drag begun at {@code over} lets go. */
+    static Point dragEnd(Point over, Scroll scroll) {
         double side = scroll.px() / Math.sqrt(2);
         int px = scroll.px();
         int d = (int) Math.round(side);
-        Point to = switch (scroll.drag()) {
+        return switch (scroll.drag()) {
             case NORTH -> new Point(over.x(), over.y() - px);
             case SOUTH -> new Point(over.x(), over.y() + px);
             case EAST -> new Point(over.x() + px, over.y());
@@ -778,7 +791,6 @@ public interface Reach {
             case SOUTH_WEST -> new Point(over.x() - d, over.y() + d);
             case CENTER -> over;
         };
-        drag(over, to, scroll.time());
     }
 
     /**

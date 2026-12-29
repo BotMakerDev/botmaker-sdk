@@ -461,6 +461,11 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
     }
 
     @Override
+    public boolean dragHeld(Point from, Point to) {
+        return hands.dragHeld(from.x(), from.y(), to.x(), to.y());
+    }
+
+    @Override
     public boolean wheels() {
         return hands != null && hands.wheels();
     }
