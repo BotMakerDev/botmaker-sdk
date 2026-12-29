@@ -134,11 +134,16 @@ class SetupToolsTest {
     /** A version this BotMaker builds no recipe of is refused, naming the ones it does; nothing is written. */
     @Test
     void setReferenceDeviceRefusesAVersionWithNoRecipe() {
-        for (ReferenceVersion none : List.of(ReferenceVersion.UNKNOWN, ReferenceVersion.NONE)) {
-            AgentReply reply = SetupTools.setReferenceDevice(none, null);
-            assertTrue(reply.isRefused(), none.id());
-            assertTrue(text(reply).contains("android_34_v1") && text(reply).contains("android_34_v2"), text(reply));
-        }
+        AgentReply reply = SetupTools.setReferenceDevice(ReferenceVersion.UNKNOWN, null);
+        assertTrue(reply.isRefused());
+        assertTrue(text(reply).contains("android_34_v1") && text(reply).contains("android_34_v2"), text(reply));
+    }
+
+    /** A guard word is added once, in any case, and none is taken out. */
+    @Test
+    void guardWordsAreOnlyAdded() {
+        assertEquals(List.of("Buy", "Big Bang"), SetupTools.withWords(List.of("Buy"), List.of("buy", "Big Bang", "big bang")));
+        assertTrue(SetupTools.addGuardWords(List.of(" "), null).isRefused());
     }
 
     @Test

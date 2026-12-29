@@ -60,7 +60,12 @@ public final class GameUpdate {
 
     /** The game {@code launched} names asked for an update: done or not by the bot's mark. What was done, in words. */
     public static String forced(String launched) {
-        return forced(GameVersions.updates(), LaunchSpec.parse(launched), REAL);
+        LaunchSpec spec = LaunchSpec.parse(launched);
+        if (spec != null && spec.kind() == LaunchKind.EMULATOR_APP
+                && EmulatorInstances.forApp(spec.emulatorInstance()).filter(EmulatorInstance::phone).isPresent()) {
+            return "the game asks for an update: update it on the phone, then run the bot again.";
+        }
+        return forced(GameVersions.updates(), spec, REAL);
     }
 
     static String forced(GameUpdates mark, LaunchSpec spec, Updater updater) {
@@ -167,11 +172,11 @@ public final class GameUpdate {
 
     /**
      * The game's version on the instance {@code spec} names: on a reference device its newest game layer's, read with
-     * no boot; on another device only while it runs. Unread otherwise.
+     * no boot; on another device only while it runs. Unread otherwise, and on a phone, whose owner updates its apps.
      */
     private static Installed installedOn(LaunchSpec spec) {
         Optional<EmulatorInstance> instance = EmulatorInstances.forApp(spec.emulatorInstance());
-        if (instance.isEmpty()) return Installed.UNREAD;
+        if (instance.isEmpty() || instance.get().phone()) return Installed.UNREAD;
         boolean running = EmulatorLiveness.running(instance.get());
         Optional<ReferenceDevice> reference = Layers.referenceOf(instance.get());
         if (reference.isPresent()) {

@@ -9,6 +9,8 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.internal.emulator.BotReference;
+import com.botmaker.shared.emulator.EmulatorInstance;
+import com.botmaker.shared.emulator.EmulatorInstances;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.config.InstalledGame;
@@ -92,12 +94,17 @@ public final class LaunchTargetValue {
         // The place first: refused, the list keeps the target as it was, instance and all.
         Optional<String> refused = instance == null ? Optional.empty() : placeOn(services, instance);
         if (refused.isEmpty()) refused = write(services, bare(spec), true);
-        // An Android app is mapped on a reference device: a bot naming none yet names the newest (2026-12-06).
-        if (refused.isEmpty() && parsed != null && parsed.kind() == LaunchKind.EMULATOR_APP) {
+        // An Android app is mapped on a reference device: a bot naming none yet names the newest (2026-12-06). One picked
+        // on a phone is mapped there, at the phone's own size.
+        if (refused.isEmpty() && parsed != null && parsed.kind() == LaunchKind.EMULATOR_APP && !onPhone(instance)) {
             refused = seedReference(services);
         }
         if (refused.isEmpty()) CaptureValue.follow(services, played(services));
         return refused;
+    }
+
+    private static boolean onPhone(String instance) {
+        return instance != null && EmulatorInstances.forApp(instance).filter(EmulatorInstance::phone).isPresent();
     }
 
     /**

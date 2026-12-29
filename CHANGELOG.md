@@ -26,6 +26,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **An explore run can leave the game open.** Start *Keep exploring* with `keepGameRunning` true and it never closes the
   game: where it would restart it, it brings it back in front. A payment sheet that stays is yours to close: the run
   waits on it and presses nothing. It needs the bot's launch target.
+- **A phone's game is never updated by a run.** A bot that follows the latest version updates its game on emulators only;
+  on a phone its owner does. A game picked on a phone no longer names a reference device, and `setup
+  set_reference_device` takes `none`.
+- **`setup add_guard_words(words)`**: the assistant adds words to `Sdk.guardWords()`; only you take one out.
 - **A new bot gets its `Sdk.java` again.** Setting a launch target or the game's notes was refused with *cannot write a
   starting value for SETUP_PLAN*.
 - **An explore run finds the screens behind a list's rows, those out of view too.** It passed over the rows of a list

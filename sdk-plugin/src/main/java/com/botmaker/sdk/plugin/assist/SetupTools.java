@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
@@ -215,7 +216,7 @@ final class SetupTools {
     record KeptDevices() implements Step {
     }
 
-    @Describe("make a kept device of a reference device, in the background; only the user deletes one")
+    @Describe("make a kept device in the background; only the user deletes one")
     record NewKeptDevice(@Describe("android-34 v1 fast, or its AVD") String reference)
             implements Step {
     }
@@ -225,16 +226,15 @@ final class SetupTools {
                            Integer copies) implements Step {
     }
 
-    @Describe("only when the user asks: browser sign-in to Play's Google account; google_status says how; no "
-            + "answer carries a secret")
+    @Describe("only when the user asks: browser sign-in to Play's Google account; google_status says how")
     record GoogleSignIn() implements Step {
     }
 
-    @Describe("the Google account signed in (its email only), and how the last sign-in went")
+    @Describe("the Google account's email, and how the last sign-in went")
     record GoogleStatus() implements Step {
     }
 
-    @Describe("forget the Google account, or stop a sign-in waiting in the browser")
+    @Describe("forget the Google account, or stop a sign-in")
     record GoogleSignOut() implements Step {
     }
 
@@ -243,17 +243,19 @@ final class SetupTools {
             implements Step {
     }
 
-    @Describe("set Sdk.renderer(), how the reference device draws: fast (graphics card) or exact (same pixels on "
-            + "every PC); each its own AVD")
+    @Describe("set Sdk.renderer(): fast (graphics card) or exact (same on every PC)")
     record SetRenderer(@Describe("fast or exact") Renderer renderer) implements Step {
     }
 
-    @Describe("set Sdk.referenceDevice(), the version the bot is mapped and runs on; a kept device plays a bot "
-            + "naming its version or newer")
+    @Describe("set Sdk.referenceDevice(), which the bot is mapped and runs on; none: a phone")
     record SetReferenceDevice(@Describe("android_34_v2") ReferenceVersion version) implements Step {
     }
 
-    @Describe("set Sdk.keepsState(): true deals each run a kept device, whose saves stay between runs")
+    @Describe("add words Keep exploring never presses; only the user removes one")
+    record AddGuardWords(@Describe("whole words: Big Bang") List<String> words) implements Step {
+    }
+
+    @Describe("set Sdk.keepsState(): true: runs play on a kept device, saves kept")
     record SetKeepsState(@Describe("true or false") boolean keeps) implements Step {
     }
 
@@ -265,11 +267,11 @@ final class SetupTools {
     record Forget(@Describe("Progress::gold") String fact) implements Step {
     }
 
-    @Describe("the target emulator's checks: ok, and whether fix repairs it")
+    @Describe("the target emulator's checks, and whether fix repairs each")
     record EmulatorChecks() implements Step {
     }
 
-    @Describe("what an emulator instance should be against what it has now; needs no bot")
+    @Describe("what an instance should be against what it is; needs no bot")
     record Configuration(@Describe("the instance's name, as list_emulators gives it") String instance)
             implements Step {
     }
@@ -318,6 +320,7 @@ final class SetupTools {
             case SetScreenSize size -> setScreenSize(size, context);
             case SetRenderer renderer -> setRenderer(renderer.renderer(), context);
             case SetReferenceDevice reference -> setReferenceDevice(reference.version(), context);
+            case AddGuardWords guard -> addGuardWords(guard.words(), context);
             case SetKeepsState keeps -> setKeepsState(keeps.keeps(), context);
             case UseEmulator emulator -> useEmulator(emulator, context);
             case SetLaunchTarget target -> setLaunchTarget(target, context);
@@ -725,9 +728,9 @@ final class SetupTools {
 
     /** Sdk.java is the plugin's: its reference version changes here, to one this BotMaker builds. */
     static AgentReply setReferenceDevice(ReferenceVersion reference, AgentContext context) {
-        if (reference == null || reference == ReferenceVersion.UNKNOWN || reference == ReferenceVersion.NONE
-                || BotReference.recipeOf(reference).isEmpty()) {
-            return AgentReply.refused("A reference device this BotMaker builds: "
+        if (reference == null || reference == ReferenceVersion.UNKNOWN
+                || reference != ReferenceVersion.NONE && BotReference.recipeOf(reference).isEmpty()) {
+            return AgentReply.refused("none, or a reference device this BotMaker builds: "
                     + Arrays.stream(ReferenceVersion.values())
                     .filter(version -> BotReference.recipeOf(version).isPresent())
                     .map(version -> version.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", "))
@@ -740,9 +743,42 @@ final class SetupTools {
             }
             Optional<String> refused = handle.write(context.services(), reference);
             if (refused.isPresent()) return AgentReply.refused(refused.get());
+            if (reference == ReferenceVersion.NONE) {
+                return AgentReply.text("Sdk.referenceDevice() names none now: the bot is mapped and runs on the device "
+                        + "it is set to, as that is.");
+            }
             return AgentReply.text("Sdk.referenceDevice() is now " + reference.displayName() + ": captures and runs "
                     + "boot its AVD, and kept_devices lists the kept devices it plays on.");
         });
+    }
+
+    /** The bot's guard words with {@code words} after them: added alone, so no assistant takes a guard away. */
+    static AgentReply addGuardWords(List<String> words, AgentContext context) {
+        List<String> asked = words == null ? List.of()
+                : words.stream().filter(Objects::nonNull).map(String::strip).filter(word -> !word.isEmpty()).toList();
+        if (asked.isEmpty()) return AgentReply.refused("Name at least one word.");
+        return FxCall.call(() -> {
+            ManagedHandle<List<String>> handle = ManagedHandle.of(SdkValues.GUARD_WORDS);
+            Optional<ValueContext> value = handle.openOrCreate(context.services());
+            Optional<List<String>> before = value.flatMap(handle::read);
+            // Never written over a list that cannot be read: its words would be lost.
+            if (before.isEmpty()) return AgentReply.refused("Sdk.guardWords() isn't a list of words this tool reads.");
+            List<String> after = withWords(before.get(), asked);
+            if (!after.equals(before.get())) {
+                Optional<String> refused = handle.write(context.services(), after);
+                if (refused.isPresent()) return AgentReply.refused(refused.get());
+            }
+            return AgentReply.text("Sdk.guardWords(): " + String.join(", ", after) + ".");
+        });
+    }
+
+    /** {@code before}, then each of {@code added} it lacks in any case. */
+    static List<String> withWords(List<String> before, List<String> added) {
+        List<String> all = new ArrayList<>(before);
+        for (String word : added) {
+            if (all.stream().noneMatch(word::equalsIgnoreCase)) all.add(word);
+        }
+        return List.copyOf(all);
     }
 
     static AgentReply setKeepsState(boolean keeps, AgentContext context) {
