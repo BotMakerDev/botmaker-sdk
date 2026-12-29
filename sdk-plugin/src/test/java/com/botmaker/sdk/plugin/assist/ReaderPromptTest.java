@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -160,7 +161,7 @@ class ReaderPromptTest {
         Stop stop = new Stop("s-1", kind, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(), "why", 2);
 
         String own = ReaderPrompt.of(stop, "", SCREENS);
-        String test = ReaderPrompt.of(stop, "", true, SCREENS).replaceAll("\\s+", " ");
+        String test = ReaderPrompt.of(stop, "", true, SCREENS, "").replaceAll("\\s+", " ");
 
         assertFalse(own.contains("test account"), own);
         assertFalse(own.contains("{items}") || test.contains("{items}"), test);
@@ -177,7 +178,7 @@ class ReaderPromptTest {
     void aButtonThatConfirmsOnAnItemsWindowStaysNeverOnATestAccount(StopKind kind) {
         Stop stop = new Stop("s-1", kind, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(), "why", 2);
 
-        String test = ReaderPrompt.of(stop, "", true, SCREENS).replaceAll("\\s+", " ");
+        String test = ReaderPrompt.of(stop, "", true, SCREENS, "").replaceAll("\\s+", " ");
 
         assertTrue(test.contains("on an item's own window (Confirm, OK, Yes, Get, Accept or Buy, in words or as a tick)"
                 + " is no such button: it is `never` with its own reason, ranked `risky`, unless the screen says it is"
@@ -222,7 +223,7 @@ class ReaderPromptTest {
     /** What a Reader is told of a stop of {@code kind} on a game, on one line. */
     private static String said(StopKind kind, boolean testAccount) {
         return ReaderPrompt.of(new Stop("s-1", kind, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(),
-                "why", 2), "", testAccount, SCREENS).replaceAll("\\s+", " ");
+                "why", 2), "", testAccount, SCREENS, "").replaceAll("\\s+", " ");
     }
 
     /** A whole map's text was cut to a preview the Reader could not read on from (2026-11-25): it reads one screen. */
@@ -236,5 +237,18 @@ class ReaderPromptTest {
             assertTrue(prompt.contains("HOME, SHOP"), prompt);
             assertTrue(prompt.matches("(?s).*`read_map`,? (with (that )?)?`screen`.*"), prompt);
         }
+    }
+
+    /** The bot's notes reach the Reader whole, with what they forbid put above the prompt's own verdicts; none adds nothing. */
+    @Test
+    void theBotsNotesHoldOverThePromptsVerdicts() {
+        Stop stop = new Stop("unknown_screen-1", StopKind.UNKNOWN_SCREEN, null, "", "", List.of(), List.of(), Map.of(),
+                List.of(), "a screen the map lacks", 2);
+
+        String noted = ReaderPrompt.of(stop, "", false, SCREENS, "NEVER PRESS without the user's word: Merge {goal}.");
+
+        assertTrue(noted.endsWith("NEVER PRESS without the user's word: Merge {goal}.\n"), noted);
+        assertTrue(noted.contains("is `never:<why>`, never `free`"), noted);
+        assertEquals(ReaderPrompt.of(stop, "", SCREENS), ReaderPrompt.of(stop, "", false, SCREENS, " "));
     }
 }

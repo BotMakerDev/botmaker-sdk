@@ -768,6 +768,11 @@ only channel.
   whatever the Reader said (benchmark `last-3-lookalikes-4`: Confirm on an item's window). A tick with no word, cut
   under a name that says nothing, only the prompt keeps out. What a run may press is asked of `ScreenGraph.verdict`, not
   of the input.
+  **What the bot's notes forbid stays unpressed** (2026-12-29): the Reader is given the whole game's notes, the start
+  screens' and those of the stop's screen (`NotesTools.forCrew`), put above its prompt's own verdicts, and does not start
+  when they cannot be read. The run itself refuses a press whose name holds one of the author's guard words
+  (`Guards.named`), as one with such a word beside it. **A game the user keeps open is never restarted**: with the
+  argument `keepGameRunning`, the run brings it back in front instead (`LivePlay.backInFront`).
   Nothing else marks an account as a test one, and the map's bar does not offer it: `run_bot` with `args` gives
   it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
   show once, where it was cut, is refused (`PictureTools.gone`), unless the game had gone on to another screen by then

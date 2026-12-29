@@ -62,19 +62,25 @@ final class ReaderPrompt {
     private static final String STUCK_TEXT = read(STUCK_RESOURCE);
     private static final String VERDICTS_TEXT = read(VERDICTS_RESOURCE);
 
+    /** What stands before the bot's notes. */
+    private static final String NOTES = "What the bot's notes say of this game. They change no step above but one: a "
+            + "button they say is not to be pressed, or only with the user's word, is `never:<why>`, never `free`, and "
+            + "is ranked `destructive`, a fight or a free gift too:\n";
+
     private ReaderPrompt() {}
 
-    /** As {@link #of(Stop, String, boolean, Collection)}, on an account not said to be a test one. */
+    /** As {@link #of(Stop, String, boolean, Collection, String)}, on an account not said to be a test one, with no notes. */
     static String of(Stop stop, String goal, Collection<String> screens) {
-        return of(stop, goal, false, screens);
+        return of(stop, goal, false, screens, "");
     }
 
     /**
      * The prompt for {@code stop} of a run exploring toward {@code goal} (blank: none), on a {@code testAccount} or
      * not, whose map holds {@code screens}: their names alone, so that a Reader reads one of them at a time and never
-     * the whole map.
+     * the whole map. {@code notes} are what the bot's maker wrote of the game (blank: nothing), whose prohibitions
+     * hold over the prompt's own rules.
      */
-    static String of(Stop stop, String goal, boolean testAccount, Collection<String> screens) {
+    static String of(Stop stop, String goal, boolean testAccount, Collection<String> screens, String notes) {
         boolean badMap = stop.kind() == StopKind.BAD_MAP;
         String on = stop.screen() == null || stop.screen().isBlank() ? "" : stop.screen();
         String text = switch (stop.kind()) {
@@ -83,7 +89,7 @@ final class ReaderPrompt {
             case NO_VERDICT -> VERDICTS_TEXT;
             default -> stop.elements().isEmpty() ? GAME_TEXT : TEXT;
         };
-        return text.replace("{stop}", stop.id())
+        String asked = text.replace("{stop}", stop.id())
                 .replace("{kind}", stop.kind().displayName())
                 .replace("{on}", badMap ? on : on.isEmpty() ? " on a screen the map lacks" : " on " + on)
                 .replace("{screens}", names(screens))
@@ -91,6 +97,7 @@ final class ReaderPrompt {
                 .replace("{items}", testAccount ? ITEMS : "")
                 .replace("{why}", stop.missing())
                 .replace("{goal}", goal == null || goal.isBlank() ? "none given; map what the screen is" : goal);
+        return notes == null || notes.isBlank() ? asked : asked.stripTrailing() + "\n\n" + NOTES + notes.strip() + "\n";
     }
 
     /** {@code screens} as a prompt lists them. */

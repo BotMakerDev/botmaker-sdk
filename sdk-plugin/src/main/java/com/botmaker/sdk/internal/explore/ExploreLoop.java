@@ -1584,7 +1584,8 @@ public final class ExploreLoop {
         boolean usual = asked.edge() == null ? asked.closing() : asked.edge().via() == null;
         Guards.Refusal refusal = keeping(press, around, usual && asked.input().equals(map.close())
                 ? guards.closes(asked.input(), around)
-                : guards.check(asked.input(), map.verdict(asked.input()), around));
+                : guards.named(label, map.verdict(asked.input()),
+                        guards.check(asked.input(), map.verdict(asked.input()), around)));
         if (refusal.refused() || door.isEmpty()) return refusal;
         return throughDoor(door.get(), asked.input(), around)
                 .map(why -> new Guards.Refusal(Guards.Kind.NEVER, "It may buy: " + why + ".")).orElse(refusal);
@@ -1852,7 +1853,7 @@ public final class ExploreLoop {
         Guards.Around around = play.around(input, edge.pick());
         Guards.Refusal refusal = keeping(field(screen, edge.label()), around, input == null ? guards.front(around)
                 : edge.via() == null ? guards.closes(input, around)
-                : guards.check(input, map.verdict(input), around));
+                : guards.named(edge.label(), map.verdict(input), guards.check(input, map.verdict(input), around)));
         Optional<Boolean> refused = refused(screen, key, edge.label(), refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, edge.label(), input, around)) return true;
@@ -2259,7 +2260,8 @@ public final class ExploreLoop {
                     + "as a button for the rest of this run", false) != Paused.END;
         }
         Guards.Refusal refusal = keeping(field(screen, field), around,
-                input == null ? front : guards.check(input, map.verdict(input), around));
+                input == null ? front
+                : guards.named(field, map.verdict(input), guards.check(input, map.verdict(input), around)));
         Optional<Boolean> refused = refused(screen, key, field, refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, field, input, around)) return true;

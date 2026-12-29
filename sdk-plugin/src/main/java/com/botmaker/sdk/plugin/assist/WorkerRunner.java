@@ -156,18 +156,19 @@ public final class WorkerRunner {
      * A role no worker takes is not started.
      */
     public Result run(AgentClient client, StopRole role, Stop stop, Duration limit) {
-        return run(client, role, stop, "", false, limit);
+        return run(client, role, stop, "", false, "", limit);
     }
 
     /**
      * As {@link #run(AgentClient, StopRole, Stop, Duration)}, for a run exploring toward {@code goal} (blank: none),
-     * on a {@code testAccount} or not.
+     * on a {@code testAccount} or not, the bot's {@code notes} of the game given (blank: none).
      */
-    public Result run(AgentClient client, StopRole role, Stop stop, String goal, boolean testAccount, Duration limit) {
+    public Result run(AgentClient client, StopRole role, Stop stop, String goal, boolean testAccount, String notes,
+                      Duration limit) {
         Optional<WorkerRole> worker = WorkerRole.of(role);
         if (worker.isEmpty()) return Result.failed("no worker takes this stop");
-        return run(client.command(prompt(worker.get(), stop, goal, testAccount, screens), worker.get(), mcpConfig(),
-                others(worker.get())), stop.id(), limit);
+        return run(client.command(prompt(worker.get(), stop, goal, testAccount, screens, notes), worker.get(),
+                mcpConfig(), others(worker.get())), stop.id(), limit);
     }
 
     /**
@@ -291,11 +292,12 @@ public final class WorkerRunner {
 
     /**
      * What {@code role} is asked about {@code stop} of a run toward {@code goal}, on a {@code testAccount} or not, its
-     * map holding {@code screens}: the Reader's own prompt, else which stop, and that its answer goes through the
+     * map holding {@code screens} and its bot's {@code notes}: the Reader's own prompt, else which stop, and that its answer goes through the
      * tools.
      */
-    static String prompt(WorkerRole role, Stop stop, String goal, boolean testAccount, Collection<String> screens) {
-        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal, testAccount, screens);
+    static String prompt(WorkerRole role, Stop stop, String goal, boolean testAccount, Collection<String> screens,
+                         String notes) {
+        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal, testAccount, screens, notes);
         return prompt(role, stop);
     }
 

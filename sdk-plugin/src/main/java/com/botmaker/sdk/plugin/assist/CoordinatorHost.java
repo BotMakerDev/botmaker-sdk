@@ -180,7 +180,7 @@ public final class CoordinatorHost implements RunCompanion {
             }
             JournalView now = JournalView.of(journal);
             return new WorkerRunner(journal.folder(), project, served, screens()).run(client, role, stop, now.goal(),
-                    now.testAccount(), limit);
+                    now.testAccount(), role == StopRole.CARTOGRAPHER ? notes(stop) : "", limit);
         }));
         Evaluator grader = evaluator();
         Evaluator evaluator = grader == null ? null : (journal, id, why, limit) ->
@@ -224,6 +224,16 @@ public final class CoordinatorHost implements RunCompanion {
             SdkLog.warn("The crew's worker starts without the map's screen names: " + unread.getMessage());
             return List.of();
         }
+    }
+
+    /**
+     * The bot's notes a worker on {@code stop} is given ({@link NotesTools#forCrew}).
+     *
+     * @throws RuntimeException when they cannot be read: a worker without them could free a press they forbid
+     */
+    private String notes(Stop stop) {
+        StudioServices of = services;
+        return of == null ? "" : FxCall.call(() -> NotesTools.forCrew(of, stop.screen()));
     }
 
     /** The Evaluator on the user's own client; null while no worker is started. */

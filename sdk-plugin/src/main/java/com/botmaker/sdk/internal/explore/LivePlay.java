@@ -212,6 +212,9 @@ public final class LivePlay implements ExploreLoop.Play {
     private static final long BETWEEN_LOOKS_MS = 500;
 
     private final Reach reach = new RunReach();
+    /** How long the game is left once brought in front in place of a restart. */
+    private static final Duration BACK_IN_FRONT = Duration.ofSeconds(3);
+
     private final Runnable restart;
     /** Where a website's page is written as it is looked at; null: nowhere. */
     private final Journal journal;
@@ -600,11 +603,22 @@ public final class LivePlay implements ExploreLoop.Play {
 
     @Override
     public boolean bringBack() {
+        return toFront();
+    }
+
+    /** Brings the launch target's app in front; false where there is none, or Android started nothing. */
+    private static boolean toFront() {
         String target = Foreground.now().target();
         CaptureSource source = Source.current();
         String page = Target.current() instanceof LaunchTarget.EmulatorApp app ? app.page() : null;
         return !target.isEmpty() && source != null && source.base() instanceof EmulatorSource emulator
                 && emulator.bringToFront(target, page);
+    }
+
+    /** What a run does in place of a restart when the game is never closed: brings it in front, then leaves it a moment. */
+    public static void backInFront() {
+        toFront();
+        Wait.time(BACK_IN_FRONT);
     }
 
     @Override

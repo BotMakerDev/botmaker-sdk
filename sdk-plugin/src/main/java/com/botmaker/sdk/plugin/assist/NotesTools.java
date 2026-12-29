@@ -23,6 +23,7 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -121,6 +122,24 @@ final class NotesTools {
         out.append(game == null ? "(nothing yet: write_notes with no screen)" : game.strip()).append('\n');
         for (ScreenShape screen : map.screens().values()) out.append('\n').append(screen(screen));
         return AgentReply.text(out.toString().stripTrailing());
+    }
+
+    /**
+     * What the crew is told of the game: the whole game's notes, those of the screens it starts on, where a bot keeps
+     * them too, and those of {@code on} (null: none); blank when nothing is written.
+     */
+    static String forCrew(StudioServices services, String on) {
+        MapShape map = ScreenMapRead.written(services);
+        RunRead target = readRun(services);
+        List<String> said = new ArrayList<>();
+        if (target.problem() == null && target.run().notes() != null) said.add(target.run().notes().strip());
+        String here = on == null || on.isBlank() ? null : map.named(on).orElse(null);
+        map.screens().forEach((constant, screen) -> {
+            if (!screen.start() && !constant.equals(here)) return;
+            screen.notes().filter(notes -> !notes.isBlank())
+                    .ifPresent(notes -> said.add(screen.shown() + ": " + notes.strip()));
+        });
+        return String.join("\n", said.stream().filter(notes -> !notes.isBlank()).toList());
     }
 
     /** One screen's notes as read_notes says them, off its setup as written: its name, how far it got, what it owes, then its notes. */

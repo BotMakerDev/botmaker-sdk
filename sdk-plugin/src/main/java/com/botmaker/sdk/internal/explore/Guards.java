@@ -195,6 +195,19 @@ public final class Guards {
                 .map(why -> new Refusal(Kind.SENSITIVE_FIELD, why)).orElse(PRESS);
     }
 
+    /**
+     * {@code refusal}, or the refusal of a press the map calls {@code label} when that name holds one of the author's
+     * words ({@code bigBangButton} for <em>big bang</em>): a picture of a word is often one no read finds a word in.
+     * An input of verdict {@code spends} is the author's to press, as beside a text.
+     */
+    public Refusal named(String label, Verdict verdict, Refusal refusal) {
+        if (refusal.refused() || label == null || verdict instanceof Verdict.Spends) return refusal;
+        String said = label.replaceAll("(?<=\\p{Ll})(?=\\p{Lu})|(?<=\\p{L})(?=\\p{N})", " ").replace('_', ' ');
+        return words.stream().filter(word -> word.whole().matcher(said).find()).findFirst()
+                .map(word -> new Refusal(Kind.TEXT, "Its name has the word \"" + word.said()
+                        + "\"; it may spend: say spends or never.")).orElse(refusal);
+    }
+
     /** Refuses a press beside a text that says it may spend, or beside one that could not be read. */
     private Refusal text(Around around) {
         if (around.unread()) {

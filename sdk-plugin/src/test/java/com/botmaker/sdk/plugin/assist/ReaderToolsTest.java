@@ -156,14 +156,14 @@ class ReaderToolsTest {
     @Test
     void theReaderIsAskedAboutItsStopTowardTheGoal() {
         String prompt = WorkerRunner.prompt(WorkerRole.READER, stop("unknown_screen-1", "SETTINGS", ""),
-                "sign in to Google", false, List.of());
+                "sign in to Google", false, List.of(), "");
 
         assertTrue(prompt.contains("stop unknown_screen-1 (" + StopKind.UNKNOWN_SCREEN.displayName() + " on SETTINGS)"),
                 prompt);
         assertTrue(prompt.contains("The run's goal: sign in to Google."), prompt);
         assertTrue(prompt.contains("rank_presses") && prompt.contains("apply_edit") && prompt.contains("resume"));
         assertTrue(!Pattern.compile("\\{[a-z]+}").matcher(prompt).find(), "every slot is filled: " + prompt);
-        assertTrue(WorkerRunner.prompt(WorkerRole.READER, stop("s-1", null, ""), "", false, List.of())
+        assertTrue(WorkerRunner.prompt(WorkerRole.READER, stop("s-1", null, ""), "", false, List.of(), "")
                 .contains("none given; map what the screen is"));
     }
 
@@ -172,7 +172,7 @@ class ReaderToolsTest {
         Stop flagged = new Stop("bad_map-1", StopKind.BAD_MAP, "HOME", "HOME", "frames/7.png", List.of(), List.of(),
                 Map.of(), List.of(), "PRIVATE_DNS shows on a sub-page", 3);
 
-        String prompt = WorkerRunner.prompt(WorkerRole.READER, flagged, "sign in to Google", false, List.of());
+        String prompt = WorkerRunner.prompt(WorkerRole.READER, flagged, "sign in to Google", false, List.of(), "");
 
         assertTrue(prompt.contains("wrong about the screen HOME (stop bad_map-1): PRIVATE_DNS shows on a sub-page"),
                 prompt);

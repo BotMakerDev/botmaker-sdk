@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Role;
 import com.botmaker.sdk.api.screens.Typing;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.explore.tree.Locator;
@@ -197,5 +198,20 @@ class GuardsTest {
                 new Guards.Around(Guards.near(box, List.of(far)), IN_GAME, List.of())).kind());
         assertEquals(Guards.Kind.TEXT, GUARDS.check(link,
                 new Guards.Around(Guards.near(box, List.of(close)), IN_GAME, List.of())).kind());
+    }
+
+    /** One of the author's words in a press's own name refuses it, whole words only; what spends is the author's. */
+    @Test
+    void aGuardWordInAPressesNameRefusesIt() {
+        Guards guards = Guards.with(List.of("big bang", "merge"));
+        Verdict free = Button.of(OK).free().verdict();
+
+        assertEquals(Guards.Kind.TEXT, guards.named("bigBangButton", free, Guards.PRESS).kind());
+        assertEquals(Guards.Kind.TEXT, guards.named("merge_all", free, Guards.PRESS).kind());
+        assertEquals(Guards.Kind.TEXT, guards.named("merge2", free, Guards.PRESS).kind());
+        assertEquals(Guards.PRESS, guards.named("emerged", free, Guards.PRESS));
+        assertEquals(Guards.PRESS, guards.named("merge", Button.of(OK).spends(ScreenTypes.fact("Progress::coins")).verdict(), Guards.PRESS));
+        Guards.Refusal earlier = new Guards.Refusal(Guards.Kind.NEVER, "said before");
+        assertEquals(earlier, guards.named("merge", free, earlier));
     }
 }

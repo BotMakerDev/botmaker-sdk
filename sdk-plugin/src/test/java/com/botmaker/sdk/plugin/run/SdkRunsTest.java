@@ -47,7 +47,7 @@ class SdkRunsTest {
         List<RunEntry> entries = new SdkPlugin().runEntries();
 
         assertEquals(List.of(List.of("minutes", "tryOn"),
-                List.of("minutes", "maxScreens", "maxPresses", "maxCalls", "goal", "testAccount"),
+                List.of("minutes", "maxScreens", "maxPresses", "maxCalls", "goal", "testAccount", "keepGameRunning"),
                 List.of("screen"), List.of("instance"),
                 List.of("url", "minutes", "maxPages", "show", "goal", "goalScreen", "maxPresses")), entries.stream()
                 .map(e -> e.schema().fields().stream().map(ToolSchema.Field::name).toList()).toList());

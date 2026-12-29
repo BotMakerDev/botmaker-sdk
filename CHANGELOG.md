@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An explore run keeps to what you wrote of the game.** Your notes of the whole game, of the start screen and of the
+  screen it stopped on go to the Reader, which marks a button they forbid as never pressed, even a fight or a free
+  gift. Your guard words (`guardWords()` in `Sdk.java`) refuse a press whose name in the map holds one too, not only one
+  with the word read beside it.
+- **An explore run can leave the game open.** Start *Keep exploring* with `keepGameRunning` true and it never closes the
+  game: where it would restart it, it brings it back in front.
 - **An explore run finds the screens behind a list's rows, those out of view too.** It passed over the rows of a list
   and ended as done with their screens missing. Rows that open different screens are tried each, at most six of a
   view; of rows that all open one kind of screen, one is. A list that goes on past its edge is scrolled by the run

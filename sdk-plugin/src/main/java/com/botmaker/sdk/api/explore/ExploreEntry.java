@@ -84,7 +84,9 @@ final class ExploreEntry {
     private static void explore(String name, Generation first, Start start, Optional<ResumeFile> pending) {
         Bot.startGame();
         AtomicInteger restarts = new AtomicInteger();
-        Runnable restart = () -> Bot.restartGame(restarts.incrementAndGet());
+        // A game the user keeps running is never force-stopped: what a restart would clear stays, and is waited on.
+        Runnable restart = start.budget().keepsGameRunning() ? LivePlay::backInFront
+                : () -> Bot.restartGame(restarts.incrementAndGet());
         ExploreLoop.End end = LivePlay.explore(first, project(), restart, start.budget(), start.discover(),
                 start.settled(), pending);
         List<ExploreEvent> events = Journal.latest(project()).map(Journal::events).orElse(List.of());
