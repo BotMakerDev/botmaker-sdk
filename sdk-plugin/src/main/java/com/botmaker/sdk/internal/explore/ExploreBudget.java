@@ -21,6 +21,8 @@ import java.time.Duration;
  * @param testAccount whether the account in play is a test one, which the user alone says: the crew then presses an
  *                   item's button that shows no price
  * @param keepGameRunning whether the game is never closed: where the run would restart it, it brings it back in front
+ * @param reviewMap  whether each screen the map held at the start and does not say is all cut is handed to the Reader
+ *                   once, as the run reaches it, to cut and judge what the map lacks of it
  */
 public record ExploreBudget(
         @Describe(value = "minutes it explores at most; until stopped when not given", optional = true)
@@ -39,7 +41,10 @@ public record ExploreBudget(
         Boolean testAccount,
         @Describe(value = "true when the game must never be closed: the run then never restarts it; false when not "
                 + "given", optional = true)
-        Boolean keepGameRunning) {
+        Boolean keepGameRunning,
+        @Describe(value = "true to have the crew look at each known screen not all cut and add what the map lacks of "
+                + "it, an agent session a screen; needs a goal; false when not given", optional = true)
+        Boolean reviewMap) {
 
     public ExploreBudget {
         if (minutes != null && minutes < 1) throw new IllegalArgumentException("minutes is 1 or more");
@@ -52,7 +57,7 @@ public record ExploreBudget(
     /** A budget of a run that may restart the game. */
     public ExploreBudget(Integer minutes, Integer maxScreens, Integer maxPresses, Integer maxCalls, String goal,
                          Boolean testAccount) {
-        this(minutes, maxScreens, maxPresses, maxCalls, goal, testAccount, null);
+        this(minutes, maxScreens, maxPresses, maxCalls, goal, testAccount, null, null);
     }
 
     /** A budget with no goal, on an account not said to be a test one. */
@@ -68,10 +73,11 @@ public record ExploreBudget(
     /** No end of any kind. */
     public static final ExploreBudget NONE = new ExploreBudget(null, null);
 
-    /** Whether it gives anything: an end of any kind, a goal, which account is in play, or whether the game may be closed. */
+    /** Whether it gives anything: an end of any kind, a goal, which account is in play, whether the game may be
+     * closed, or whether the map is reviewed. */
     public boolean given() {
         return minutes != null || maxScreens != null || maxPresses != null || maxCalls != null || goal != null
-                || testAccount != null || keepGameRunning != null;
+                || testAccount != null || keepGameRunning != null || reviewMap != null;
     }
 
     /**
@@ -113,5 +119,10 @@ public record ExploreBudget(
     /** {@link #keepGameRunning}; false without it. */
     public boolean keepsGameRunning() {
         return Boolean.TRUE.equals(keepGameRunning);
+    }
+
+    /** {@link #reviewMap}, which only a crew, so a {@link #goal}, can do; false without either. */
+    public boolean reviewsMap() {
+        return goal != null && Boolean.TRUE.equals(reviewMap);
     }
 }

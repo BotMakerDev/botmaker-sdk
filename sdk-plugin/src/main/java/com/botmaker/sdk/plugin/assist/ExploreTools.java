@@ -153,7 +153,7 @@ final class ExploreTools {
                      @Describe("the call's arguments as JSON: edit_map's with its action, crop_pictures' boxes in "
                              + "stop-frame pixels, or save_element's row")
                      String edit,
-                     @Describe(value = "edit_map (the default), crop_pictures or save_element", optional = true)
+                     @Describe(value = "edit_map (the default), crop_pictures, save_element, write_notes", optional = true)
                      String tool)
             implements Action {
     }
@@ -989,7 +989,7 @@ final class ExploreTools {
             }
             if (by == EditTool.UNKNOWN) {
                 return AgentReply.refused("No worker writes by " + tool.strip()
-                        + ": tool is edit_map, crop_pictures or save_element.");
+                        + ": tool is edit_map, crop_pictures, save_element or write_notes.");
             }
             if (by == EditTool.SAVE_ELEMENT && (edit == null || EditWriter.arguments(edit)
                     .filter(a -> a.get("words") instanceof String && a.get("screen") instanceof String).isEmpty())) {
@@ -1010,6 +1010,10 @@ final class ExploreTools {
                     || EditWriter.arguments(edit).filter(a -> a.get("boxes") instanceof List<?>).isEmpty())) {
                 return AgentReply.refused("The edit is crop_pictures' arguments as a JSON object, its boxes among "
                         + "them, each a name and a box in the stop frame's pixels.");
+            }
+            if (by == EditTool.WRITE_NOTES && (edit == null
+                    || EditWriter.arguments(edit).filter(EditWriter::stateAlone).isEmpty())) {
+                return AgentReply.refused("No worker writes by this edit: " + EditWriter.NOT_STATE + ".");
             }
             claude(journal, "apply_edit " + id + (by == EditTool.EDIT_MAP ? "" : " " + by.id()));
             journal.append(new ExploreEvent.EditQueued(id, stopId.strip(), by.id(), edit, System.currentTimeMillis()));

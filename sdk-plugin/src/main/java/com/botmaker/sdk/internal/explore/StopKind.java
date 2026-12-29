@@ -74,6 +74,12 @@ public enum StopKind {
      * ({@link JournalView#foundBadMaps()}).
      */
     BAD_MAP("bad_map", "Map is wrong"),
+    /**
+     * A screen the map held when the run began, not said to be all cut, in a run asked to review the map
+     * ({@link ExploreBudget#reviewMap}, 2026-12-29): raised once as the run reaches it, whatever it shows. The Reader
+     * compares its map with the frame, cuts what is missing and judges it.
+     */
+    NOT_ALL_CUT("not_all_cut", "Not all cut"),
     @JsonEnumDefaultValue
     UNKNOWN("unknown", "Unknown");
 

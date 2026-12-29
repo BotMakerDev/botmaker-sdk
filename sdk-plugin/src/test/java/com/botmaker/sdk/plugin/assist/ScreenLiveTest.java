@@ -34,10 +34,15 @@ class ScreenLiveTest {
     }
 
     private static List<String> lines(String shown) {
+        return lines(shown, "none");
+    }
+
+    /** The lines where {@code shown} is found and {@code like} only scores near enough to be. */
+    private static List<String> lines(String shown, String like) {
         BufferedImage frame = new BufferedImage(100, 50, BufferedImage.TYPE_INT_RGB);
         return ScreenLive.lines(screen(), frame,
                 (picture, shot) -> picture.id().endsWith(shown) ? Optional.of(new Rect(1, 2, 3, 4)) : Optional.empty(),
-                readout -> Optional.empty(), area -> "");
+                (picture, shot) -> picture.id().endsWith(like), readout -> Optional.empty(), area -> "");
     }
 
     @Test
@@ -46,6 +51,13 @@ class ScreenLiveTest {
         assertEquals("live, on a 100×50 frame:", lines.get(0));
         assertTrue(lines.stream().anyMatch(l -> l.startsWith("  mark title: found at")), lines.toString());
         assertTrue(lines.stream().anyMatch(l -> l.equals("  mark ad: not found, as it should be")), lines.toString());
+    }
+
+    /** Space Clicker's Talents, 2026-12-29: a run never told the screen, and this said its absent mark was fine. */
+    @Test
+    void anAbsentMarkTooLikeSomethingShownIsSaidToHideTheScreen() {
+        assertTrue(lines("title", "ad").stream().anyMatch(l -> l.startsWith("  mark ad: not found, but too like")));
+        assertTrue(lines("ad").stream().anyMatch(l -> l.endsWith("though it should be absent")));
     }
 
     @Test

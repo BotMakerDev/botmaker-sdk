@@ -1439,6 +1439,36 @@ class ExploreLoopTest {
         assertEquals(List.of(), loop.open("A"), "a run with no plan asks no goal of a spend");
     }
 
+    /** Space Clicker, 2026-12-29: a map whose every input has a verdict gave the crew nothing to do. */
+    @Test
+    void aReviewHandsEachKnownScreenNotAllCutToTheReaderOnce() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b").free(), click("d").free()));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b"))));
+        screens.put("D", screen(Setup.named("D").from(ref("A", "d")).allCut()));
+        ScreenGraph map = ScreenGraph.of(screens);
+
+        assertEquals(List.of("A", "B"), reviewed(map, new ExploreBudget(null, null, null, null, "finish the map", null,
+                null, true)));
+        assertEquals(List.of(), reviewed(map, new ExploreBudget(null, null, null, null, "finish the map", null)),
+                "a goal alone reviews nothing");
+        assertEquals(List.of(), reviewed(map, new ExploreBudget(null, null, null, null, null, null, null, true)),
+                "with no goal there is no crew to review it");
+    }
+
+    /** The screens a run of {@code budget} on {@code map} stops on as not all cut, each stop resumed as answered. */
+    private List<String> reviewed(ScreenGraph map, ExploreBudget budget) {
+        int before = stops().size();
+        Game game = new Game();
+        Set<String> answered = new HashSet<>();
+        game.onIdle = () -> stops().stream().map(each -> each.stop().id()).filter(answered::add)
+                .forEach(id -> journal().command("resume " + id));
+        toward(map, game, new ExploreGoal("finish the map", null), s -> s.within(Duration.ofMinutes(20)))
+                .startedWith(budget, null).run();
+        return stops().stream().skip(before).map(ExploreEvent.Stopped::stop)
+                .filter(stop -> stop.kind() == StopKind.NOT_ALL_CUT).map(Stop::screen).sorted().toList();
+    }
+
     /** A loop of an hour toward {@code goal}, with {@code settings} changed as given. */
     private ExploreLoop toward(ScreenGraph map, Game game, ExploreGoal goal,
                                Function<ExploreLoop.Settings, ExploreLoop.Settings> settings) {
@@ -2204,7 +2234,7 @@ class ExploreLoopTest {
         game.near = reads("Buy or trade");
 
         toward(ScreenGraph.of(screens), game, new ExploreGoal("the shop", null), s -> s)
-                .startedWith(new ExploreBudget(30, null, null, null, null, null, true), null).run();
+                .startedWith(new ExploreBudget(30, null, null, null, null, null, true, null), null).run();
 
         assertEquals(List.of("A.buyOrTrade"), game.pressed, "nothing on the sheet, nor after it");
         assertTrue(leftToThePerson());

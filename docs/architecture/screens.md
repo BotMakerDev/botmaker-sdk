@@ -775,6 +775,12 @@ only channel.
   argument `keepGameRunning`, the run brings it back in front instead (`LivePlay.backInFront`). What a door opened that is
   then still shown holds the run for the user (`ExploreLoop.heldBehind`), and a bot with no launch target cannot start
   so: nothing would tell the game from what is in front of it.
+  **A run reviews a known map only when asked** (2026-12-29, argument `reviewMap`, with a goal): a screen whose inputs all
+  have a verdict raises no stop, so the crew has nothing to do on it, whatever the map lacks. With it, each screen the map
+  held at the start and does not say is all cut raises one `StopKind.NOT_ALL_CUT` as the run reaches it
+  (`ExploreLoop.review`), whose Reader (`reader-review-prompt.md`) compares the frame with the map, cuts what is missing
+  and writes how the screen stands: `write_notes` with `owes` and `allCut` alone (`EditWriter.stateAlone`), since the
+  notes' words are the user's.
   Nothing else marks an account as a test one, and the map's bar does not offer it: `run_bot` with `args` gives
   it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
   show once, where it was cut, is refused (`PictureTools.gone`), unless the game had gone on to another screen by then

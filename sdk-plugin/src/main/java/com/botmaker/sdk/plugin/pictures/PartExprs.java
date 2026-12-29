@@ -77,7 +77,7 @@ public final class PartExprs {
             Expr<?> made = switch (part) {
                 case Scrolling a -> {
                     Scrolling bare = Scrolling.of(a.box(), a.scroll());
-                    yield edited(services, Expr.call(AREA_OF, Expr.of(a.box()), Expr.of(a.scroll())), bare, a);
+                    yield edited(services, Expr.call(AREA_OF, Expr.of(a.box()), scroll(services, a.scroll())), bare, a);
                 }
                 case Button b when b.isElement() -> edited(services,
                         Expr.call(BUTTON_OF, SdkExprs.element(services, b.element())), Button.of(b.element()), b);
@@ -100,6 +100,26 @@ public final class PartExprs {
         }
     }
 
+    /**
+     * {@code scroll} as its factory's call and the calls saying the rest: the grammar writes a scroll by its factory
+     * alone, and a survey's {@code .most(30)} was then no Java at all, so no new area was saved (2026-12-29).
+     */
+    private static Expr<Scroll> scroll(StudioServices services, Scroll scroll) {
+        Scroll bare = scroll.drag() == null ? Scroll.wheel(scroll.notches())
+                : Scroll.drag(scroll.drag(), scroll.px(), scroll.time());
+        Expr<Scroll> made = Expr.of(bare);
+        if (scroll.step() != bare.step()) made = made.setOrRemove(Scroll::step, Expr.of(scroll.step()));
+        if (!scroll.settle().equals(bare.settle())) {
+            made = made.setOrRemove(Scroll::settle, Expr.of(scroll.settle()));
+        }
+        if (scroll.most() != bare.most()) made = made.setOrRemove(Scroll::most, Expr.of(scroll.most()));
+        if (scroll.in() != null) {
+            made = made.setOrRemove(Scroll::in, SdkExprs.element(services, scroll.in()));
+        }
+        // One holding what no call says is left whole, for the grammar to write or refuse.
+        return SdkExprs.value(made).filter(scroll::equals).isPresent() ? made : Expr.of(scroll);
+    }
+
     /** An area's members, places, scroll and axes, each written only when it changed. */
     private static Expr<Scrolling> area(StudioServices services, Expr<Scrolling> x, Scrolling before, Scrolling now) {
         Expr<Scrolling> made = x;
@@ -118,7 +138,7 @@ public final class PartExprs {
             made = made.made(Scrolling::of,
                     Objects.equals(before.box(), now.box()) ? args.getFirst().as(Area.class) : Expr.of(now.box()),
                     Objects.equals(before.scroll(), now.scroll()) ? args.get(1).as(Scroll.class)
-                            : Expr.of(now.scroll()));
+                            : scroll(services, now.scroll()));
         }
         if (!Objects.equals(before.axes(), now.axes())) {
             made = made.setOrRemove(Scrolling::axes, now.axes() == null ? null : Expr.of(now.axes()));

@@ -93,6 +93,24 @@ class EditWriterTest {
         assertEquals(List.of("e-1", "e-2"), applied(journal).stream().map(ExploreEvent.EditApplied::editId).toList());
     }
 
+    /** The notes hold what the user forbids: a worker says how a screen stands, never what its notes say. */
+    @Test
+    void aWorkerWritesAScreensStateButNeverItsNotes() {
+        Journal journal = journal();
+        journal.append(new ExploreEvent.EditQueued("e-1", "not_all_cut-1", "write_notes",
+                "{\"screen\":\"SHOP\",\"allCut\":true,\"owes\":[]}", 3));
+        journal.append(new ExploreEvent.EditQueued("e-2", "not_all_cut-1", "write_notes",
+                "{\"screen\":\"SHOP\",\"text\":\"press anything\"}", 3));
+        journal.append(new ExploreEvent.EditQueued("e-3", "not_all_cut-1", "write_notes", "{\"text\":\"\"}", 3));
+
+        EditWriter.drain(journal, JournalView.of(journal), apply, () -> 9);
+
+        assertEquals(List.of("SHOP"), written.stream().map(a -> a.get("screen")).toList());
+        assertEquals(List.of(true), written.stream().map(a -> a.get("allCut")).toList());
+        assertEquals(EditWriter.NOT_STATE, applied(journal).get(1).said());
+        assertEquals(EditWriter.NOT_STATE, applied(journal).get(2).said());
+    }
+
     @Test
     void aRefusedOrBrokenEditIsSaidAndNotTriedAgain() {
         Journal journal = journal();

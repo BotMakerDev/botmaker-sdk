@@ -22,6 +22,8 @@ public enum EditTool {
      * app's screen marked so survives a density change, which loses a picture (2026-11-27).
      */
     SAVE_ELEMENT("save_element", "Save an element"),
+    /** What a screen still owes, or that it is all cut: {@code write_notes}' arguments, never its notes' text. */
+    WRITE_NOTES("write_notes", "Write a screen's state"),
     /** A tool no worker writes by. */
     UNKNOWN("unknown", "Unknown");
 
@@ -58,7 +60,7 @@ public enum EditTool {
                     yield false;
                 }
             }
-            case UNKNOWN -> false;
+            case WRITE_NOTES, UNKNOWN -> false;
         };
     }
 

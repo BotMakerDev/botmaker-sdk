@@ -516,6 +516,8 @@ public final class ExploreLoop {
     private BehindDoor stillThere;
     /** Whether the game is never closed ({@link ExploreBudget#keepGameRunning}): a restart then clears nothing. */
     private boolean keepsGame;
+    /** The screens still to be handed to the Reader once reached ({@link StopKind#NOT_ALL_CUT}); none unless asked. */
+    private final Set<String> toReview = new HashSet<>();
 
     /** {@code door} opened a payment sheet, or what {@code front} refuses, in the words of {@code why}. */
     private record BehindDoor(Frontier.Entry door, Guards.Refusal front, String why) {}
@@ -734,6 +736,12 @@ public final class ExploreLoop {
         replay.startedWith(budget, discover);
         testAccount = budget != null && budget.onTestAccount();
         keepsGame = budget != null && budget.keepsGameRunning();
+        if (budget != null && budget.reviewsMap()) {
+            // The map's own screens alone: one the crew draws during the run was looked at as it was drawn.
+            map.screens().forEach((name, screen) -> {
+                if (!screen.setup().isAllCut()) toReview.add(name);
+            });
+        }
         return this;
     }
 
@@ -1062,11 +1070,16 @@ public final class ExploreLoop {
                 .findFirst().map(map::holder).orElse(screen) + "." + label;
     }
 
-    /** Holds the presses the guards refused before a restart, but those pressed since: the run's journal says them. */
+    /**
+     * Holds the presses the guards refused before a restart, but those pressed since, and the screens reviewed before
+     * it: the run's journal says them.
+     */
     private void guardedBefore() {
         for (ExploreEvent event : journal.events()) {
             if (event instanceof ExploreEvent.Refused past && GUARDED.contains(past.guard())) {
                 guarded.put(field(past.screen(), past.by()), past.guard());
+            } else if (event instanceof ExploreEvent.Stopped past && past.stop().kind() == StopKind.NOT_ALL_CUT) {
+                toReview.remove(past.stop().screen());
             } else if (event instanceof ExploreEvent.Tried past && past.arrival() != Arrival.NOT_NOW) {
                 // Not now, nothing was pressed: a press refused once its list scrolled to it ends so.
                 guarded.remove(field(past.screen(), past.by()));
@@ -1280,6 +1293,8 @@ public final class ExploreLoop {
         if (resumed != null && screen.equals(resumed.screen())) passed(StopKind.UNMAPPED_INPUT, resumed.place());
         Optional<Paused> judged = judge(screen, look);
         if (judged.isPresent()) return judged.get() != Paused.END;
+        Optional<Paused> reviewed = review(screen, look);
+        if (reviewed.isPresent()) return reviewed.get() != Paused.END;
         if (clock.overBudget(screen)) {
             // Its own work waits while another screen has some: that one is walked to first.
             // A walk that came back here does its own work instead of walking again.
@@ -1386,6 +1401,17 @@ public final class ExploreLoop {
         return Optional.ofNullable(stop(StopKind.NO_VERDICT, screen, place, look, unasked.size()
                 + (unasked.size() == 1 ? " input has" : " inputs have") + SAY_EACH
                 + unasked.stream().map(InputName::toString).collect(Collectors.joining(", ")), false));
+    }
+
+    /**
+     * The round spent handing {@code screen} to the Reader, once a run, when the run reviews the map and the map does
+     * not say the screen is all cut; empty otherwise, or when its stop is parked already.
+     */
+    private Optional<Paused> review(String screen, Look look) {
+        passed(StopKind.NOT_ALL_CUT, screen);
+        if (!toReview.remove(screen)) return Optional.empty();
+        return Optional.ofNullable(stop(StopKind.NOT_ALL_CUT, screen, screen, look,
+                "the map does not say that every input it shows is cut", false));
     }
 
     /** The inputs {@code stop}, one of {@link #judge}, asks the verdicts of; empty for any other stop. */

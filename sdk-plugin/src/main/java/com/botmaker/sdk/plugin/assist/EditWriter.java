@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 
@@ -102,6 +103,9 @@ final class EditWriter {
         if (notAWorkers.isPresent()) {
             return new ExploreEvent.EditApplied(edit.editId(), false, notAWorkers.get(), at);
         }
+        if (tool == EditTool.WRITE_NOTES && !stateAlone(arguments.get())) {
+            return new ExploreEvent.EditApplied(edit.editId(), false, NOT_STATE, at);
+        }
         if (tool == EditTool.SAVE_ELEMENT) {
             Object words = arguments.get().get("words");
             if (elements.isEmpty()) {
@@ -163,6 +167,16 @@ final class EditWriter {
             if (read.equals(typed) || read.startsWith(typed)) return true;
         }
         return false;
+    }
+
+    /** Why a worker's {@code write_notes} is refused: the notes' text is the bot's maker's, and may forbid a press. */
+    static final String NOT_STATE = "write_notes takes a screen with owes or allCut, nothing else: the notes' words "
+            + "are the user's";
+
+    /** Whether {@code arguments}, {@code write_notes}', name a screen and say its state alone. */
+    static boolean stateAlone(Map<String, Object> arguments) {
+        return arguments.get("screen") instanceof String screen && !screen.isBlank() && arguments.size() > 1
+                && Set.of("screen", "owes", "allCut").containsAll(arguments.keySet());
     }
 
     /** {@code json} as a tool's arguments: an object; empty when it is not one. */

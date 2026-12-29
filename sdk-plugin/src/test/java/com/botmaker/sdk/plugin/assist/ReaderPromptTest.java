@@ -101,7 +101,7 @@ class ReaderPromptTest {
     @Test
     void noPromptOfTheCrewNamesAnotherKindOfWindow() throws Exception {
         for (String name : List.of(ReaderPrompt.RESOURCE, ReaderPrompt.GAME_RESOURCE, ReaderPrompt.BAD_MAP_RESOURCE,
-                ReaderPrompt.STUCK_RESOURCE, ReaderPrompt.VERDICTS_RESOURCE, EvaluatorPrompt.RESOURCE,
+                ReaderPrompt.STUCK_RESOURCE, ReaderPrompt.VERDICTS_RESOURCE, ReaderPrompt.REVIEW_RESOURCE, EvaluatorPrompt.RESOURCE,
                 "evaluator-end.md", MechanicLane.RESOURCE)) {
             try (InputStream in = Objects.requireNonNull(ReaderPrompt.class.getResourceAsStream(name), name)) {
                 String prompt = new String(in.readAllBytes(), StandardCharsets.UTF_8).toLowerCase();

@@ -26,6 +26,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **An explore run can leave the game open.** Start *Keep exploring* with `keepGameRunning` true and it never closes the
   game: where it would restart it, it brings it back in front. A payment sheet that stays is yours to close: the run
   waits on it and presses nothing. It needs the bot's launch target.
+- **A surveyed area is saved again.** `survey_area` on a new area looked at all of it, then could not write it in the
+  bot's Screens.
+- **An absent mark that hides its own screen is said.** A picture a screen must not show, but which looks like something
+  on it, kept a run from ever recognising that screen, while `read_map` with `live` called it fine. It now says so, and
+  the map tools no longer propose such a picture as absent.
+- **The crew can review a map you made.** Start *Keep exploring* with a goal and `reviewMap` true: as the run reaches
+  each known screen that is not said to be all cut, the Reader compares the map with what the screen shows, cuts the
+  missing buttons with their verdicts, and says what the screen still owes. It takes one Claude session a screen.
 - **A phone's game is never updated by a run.** A bot that follows the latest version updates its game on emulators only;
   on a phone its owner does. A game picked on a phone no longer names a reference device, and `setup
   set_reference_device` takes `none`.

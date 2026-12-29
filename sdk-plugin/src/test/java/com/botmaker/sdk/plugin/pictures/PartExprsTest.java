@@ -11,12 +11,16 @@ import com.botmaker.plugin.api.Dialogs;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.basics.values.BasicsTypes;
 import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.ScreenPart;
+import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Verdict;
@@ -27,6 +31,7 @@ import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -43,8 +48,9 @@ class PartExprsTest {
 
     private static final String SCREENS = "com.botmaker.sdk.api.screens.";
     /** The area's factories, as the SDK declares them: a run's own {@code Area} is written by them alone. */
-    private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(),
-            List.of(SdkTypes.AREA, ScreenTypes.AREA_FRAME_SHAPE));
+    private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(BasicsTypes.DURATION),
+            List.of(SdkTypes.AREA, ScreenTypes.AREA_FRAME_SHAPE, ScreenTypes.SCROLL_SHAPE,
+                    ScreenTypes.SCROLL_DRAG_SHAPE));
     private static final ImageTemplate A = new ImageTemplate("images/a.png");
     private static final ImageTemplate B = new ImageTemplate("images/b.png");
 
@@ -175,6 +181,19 @@ class PartExprsTest {
         assertTrue(now.contains("// the island") && now.contains("Pictures.A") && now.contains("wheel(-3)"), now);
         assertTrue(now.contains("0.2") && now.contains("views/home2") && now.contains(".rows(3)")
                 && now.contains(".endless()") && !now.contains("columns"), now);
+    }
+
+    /** Space Clicker's talent tree, 2026-12-29: five minutes of survey, then the bot's Screens could not be written. */
+    @Test
+    void aNewAreaSurveyedBothWaysIsWrittenAsItsCalls() {
+        Scrolling tree = new Scrolling(Area.of(A, -9.923, 1.385, 13.846, 23.782),
+                Scroll.drag(Order.NORTH, 360, Duration.ofMillis(400)).most(30), Axes.BOTH, null, 1, 1, false, null,
+                null, null, null, "screens/TALENTS@tree", 13, 3);
+        Expr<?> fresh = PartExprs.fresh(SERVICES, tree);
+        assertEquals(tree, fresh.value());
+        String java = GRAMMAR.write(fresh, null, NAMES).orElseThrow().source();
+        assertTrue(java.contains(".views(\"screens/TALENTS@tree\")") && java.contains(".columns(13)")
+                && java.contains(".most(30)"), java);
     }
 
     @Test

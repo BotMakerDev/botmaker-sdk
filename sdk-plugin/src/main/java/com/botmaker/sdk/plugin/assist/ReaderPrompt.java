@@ -22,7 +22,8 @@ import java.util.Collection;
  * ({@link StopKind#BAD_MAP}) is {@value #BAD_MAP_RESOURCE}, which redraws a screen's marks and resumes nothing; a run
  * given a goal stuck with nothing to press ({@link StopKind#STUCK}) is {@value #STUCK_RESOURCE}, which adds the
  * frame's presses toward the goal; inputs with no verdict ({@link StopKind#NO_VERDICT}) are
- * {@value #VERDICTS_RESOURCE}, which judges each against the goal and ranks them.
+ * {@value #VERDICTS_RESOURCE}, which judges each against the goal and ranks them; a known screen not all cut
+ * ({@link StopKind#NOT_ALL_CUT}) is {@value #REVIEW_RESOURCE}, which adds what the map lacks of it.
  */
 final class ReaderPrompt {
 
@@ -31,6 +32,7 @@ final class ReaderPrompt {
     static final String BAD_MAP_RESOURCE = "reader-bad-map-prompt.md";
     static final String STUCK_RESOURCE = "reader-stuck-prompt.md";
     static final String VERDICTS_RESOURCE = "reader-verdicts-prompt.md";
+    static final String REVIEW_RESOURCE = "reader-review-prompt.md";
 
     /**
      * The user's word (2026-12-26), said on a test account alone; elsewhere an item is left to the user, as before. That
@@ -61,6 +63,7 @@ final class ReaderPrompt {
     private static final String BAD_MAP_TEXT = read(BAD_MAP_RESOURCE);
     private static final String STUCK_TEXT = read(STUCK_RESOURCE);
     private static final String VERDICTS_TEXT = read(VERDICTS_RESOURCE);
+    private static final String REVIEW_TEXT = read(REVIEW_RESOURCE);
 
     /** What stands before the bot's notes. */
     private static final String NOTES = "What the bot's notes say of this game. They change no step above but one: a "
@@ -87,6 +90,7 @@ final class ReaderPrompt {
             case BAD_MAP -> BAD_MAP_TEXT;
             case STUCK -> STUCK_TEXT;
             case NO_VERDICT -> VERDICTS_TEXT;
+            case NOT_ALL_CUT -> REVIEW_TEXT;
             default -> stop.elements().isEmpty() ? GAME_TEXT : TEXT;
         };
         String asked = text.replace("{stop}", stop.id())

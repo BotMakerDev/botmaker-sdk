@@ -646,15 +646,15 @@ public final class MapAudit {
     }
 
     /**
-     * {@code other}'s markers not anywhere on {@code screen}'s shot, as an absent picture is looked for; empty while it
-     * has none.
+     * {@code other}'s markers not anywhere on {@code screen}'s shot, as a run takes an absent picture: scoring well under
+     * the confidence ({@link Reach#ABSENT_SLACK}), or {@code screen} would never be told; empty while it has none.
      */
     private static List<String> apart(Path resources, double confidence, Map<String, FrameCut> cuts,
                                       MapScreen screen, MapScreen other,
                                       Function<MapScreen, Optional<BufferedImage>> shots) {
         List<Sought> theirs = files(resources, other.markers()).stream().map(p -> new Sought(p, false)).toList();
         if (theirs.isEmpty()) return List.of();
-        return fitted(resources, confidence, cuts, theirs, screen, shots).orElse(List.of()).stream()
+        return fitted(resources, confidence - Reach.ABSENT_SLACK, cuts, theirs, screen, shots).orElse(List.of()).stream()
                 .filter(f -> f.where() == Where.MISSING).map(Fit::picture).toList();
     }
 
