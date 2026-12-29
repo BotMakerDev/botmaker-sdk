@@ -212,6 +212,35 @@ class AreaSurveyTest {
     }
 
     /**
+     * Space Clicker's talent tree, 2026-12-29: arms around a middle and nothing in the corners, where a jump shows no
+     * change though the camera moved. It was cut short at the first empty corner.
+     */
+    @Test
+    void aTwoWayAreaShapedLikeAStarIsSeenToEachTip() {
+        int[][] star = plane(1500, 1700, 4);
+        for (int j = 0; j < star.length; j++) {
+            for (int i = 0; i < star[j].length; i++) {
+                if ((i < 600 || i >= 900) && (j < 680 || j >= 1020)) star[j][i] = 30;
+            }
+        }
+        Game game = new Game(star);
+        game.x = 600;
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
+                Axes.BOTH, 30, null);
+        assertTrue(surveyed.found(), surveyed.why());
+        assertTrue(surveyed.ended());
+        // Jumps of half the box from the top arm: columns 150 px apart, the first at the left tip, rows 170 px.
+        for (AreaSurvey.View tip : List.of(new AreaSurvey.View(4, 0), new AreaSurvey.View(0, 4),
+                new AreaSurvey.View(8, 4), new AreaSurvey.View(4, 8))) {
+            BufferedImage view = surveyed.views().get(tip);
+            assertTrue(view != null, "view " + tip + " of " + surveyed.views().keySet());
+            assertEquals(star[tip.row() * 170 + 90][tip.column() * 150 + 100], view.getRGB(100, 90) & 255, "" + tip);
+        }
+        assertTrue(surveyed.back(), "scrolled back to its start");
+        assertEquals(new Point(600, 0), new Point(game.x, game.y), "back where it began");
+    }
+
+    /**
      * An area whose box never holds still (Home's island, 2026-12-08): its end is where the content stops shifting,
      * however much a patch inside it changes, so the survey makes no more scrolls than the content needs.
      */

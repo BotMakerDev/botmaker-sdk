@@ -28,6 +28,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   waits on it and presses nothing. It needs the bot's launch target.
 - **A surveyed area is saved again.** `survey_area` on a new area looked at all of it, then could not write it in the
   bot's Screens.
+- **A two-way area with empty corners is surveyed whole.** A talent tree shaped like a star was cut short where a jump
+  crossed an empty part. The survey now starts anywhere on the area's top row.
 - **An absent mark that hides its own screen is said.** A picture a screen must not show, but which looks like something
   on it, kept a run from ever recognising that screen, while `read_map` with `live` called it fine. It now says so, and
   the map tools no longer propose such a picture as absent.

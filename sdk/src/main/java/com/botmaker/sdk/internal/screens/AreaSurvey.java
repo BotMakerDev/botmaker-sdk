@@ -144,42 +144,141 @@ public final class AreaSurvey {
                     lead.size() - 1 + leg.scrolls(), axes);
             return new Surveyed(views, box, leg.ended(), first, back, null);
         }
-        BufferedImage last = lead.getLast();
-        int column = 0;
-        int row = 0;
-        views.put(new View(column, row), crop(last, box));
-        Order across = Order.WEST;
-        Leg leg = toEnd(reach, over, jump(scroll, across, box), last, box, most, axes);
-        boolean ended = leg.ended();
-        for (BufferedImage frame : leg.moved()) views.put(new View(++column, row), crop(frame, box));
-        last = leg.last(last);
-        Scroll down = jump(scroll, Order.NORTH, box);
-        boolean downEnded = false;
-        while (row < most) {
-            if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-            BufferedImage now = scrolled(reach, over, down, last, box, axes);
-            if (!moved(last, now, box, axes)) {
-                downEnded = true;
-                last = now;
-                break;
-            }
-            last = now;
-            views.put(new View(column, ++row), crop(now, box));
-            across = across == Order.WEST ? Order.EAST : Order.WEST;
-            leg = toEnd(reach, over, jump(scroll, across, box), last, box, most, axes);
-            ended &= leg.ended();
-            for (BufferedImage frame : leg.moved()) {
-                column += across == Order.WEST ? 1 : -1;
-                views.put(new View(column, row), crop(frame, box));
-            }
-            last = leg.last(last);
+        return new Grid(reach, over, scroll, box, most, views, lead.getLast()).surveyed(first);
+    }
+
+    /**
+     * The walk of a two-way area, row by row from where it starts. A jump between two empty views looks like one that
+     * moved nothing, and content shaped like a star (Space Clicker's talent tree, 2026-12-29) has empty corners: so a
+     * jump inside the columns already seen counts as made whatever it shows, and only one past them ends a row. Each
+     * way down starts from a view that showed something, so one that changes nothing there is the area's end.
+     */
+    private static final class Grid {
+        private final Reach reach;
+        private final Point over;
+        private final Scroll scroll;
+        private final Rect box;
+        private final int most;
+        private final Map<View, BufferedImage> views;
+        private final BufferedImage start;
+        private BufferedImage last;
+        private int column;
+        private int row;
+        /** Whether the view the game is on shows nothing, as far as the last jump tells. */
+        private boolean onEmpty;
+        /** The columns seen so far, in any row. */
+        private int least;
+        private int greatest;
+
+        Grid(Reach reach, Point over, Scroll scroll, Rect box, int most, Map<View, BufferedImage> views,
+             BufferedImage start) {
+            this.reach = reach;
+            this.over = over;
+            this.scroll = scroll;
+            this.box = box;
+            this.most = most;
+            this.views = views;
+            this.start = start;
+            this.last = start;
         }
-        if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-        boolean up = back(reach, over, jump(scroll, Order.SOUTH, box), last, box, row + 1, axes);
-        int least = views.keySet().stream().mapToInt(View::column).min().orElse(0);
-        boolean back = back(reach, over, jump(scroll, Order.EAST, box), reach.look().orElse(last), box,
-                Math.max(1, column - least + 1), axes) && up;
-        return new Surveyed(fromZero(views, least), box, ended && downEnded, first, back, null);
+
+        Surveyed surveyed(BufferedImage first) {
+            views.put(new View(0, 0), crop(start, box));
+            boolean ended = true;
+            boolean downEnded = false;
+            Order across = Order.WEST;
+            while (true) {
+                // The near end first: a row may reach further that way than the one above it.
+                ended &= sweep(opposite(across));
+                ended &= sweep(across);
+                if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
+                toContent(across);
+                if (row >= most) break;
+                if (!jumped(Order.NORTH)) {
+                    downEnded = true;
+                    break;
+                }
+                row++;
+                onEmpty = false;
+                keep();
+                across = opposite(across);
+            }
+            if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
+            boolean back = home();
+            return new Surveyed(fromZero(views, views.keySet().stream().mapToInt(View::column).min().orElse(0)), box,
+                    ended && downEnded, first, back, null);
+        }
+
+        /** Jumps {@code way} once: whether the box changed. */
+        private boolean jumped(Order way) {
+            BufferedImage now = scrolled(reach, over, jump(scroll, way, box), last, box, Axes.BOTH);
+            boolean moved = moved(last, now, box, Axes.BOTH);
+            last = now;
+            return moved;
+        }
+
+        /**
+         * Goes {@code way} along the row until a jump past the columns seen changes nothing, each view that changed
+         * kept, and that jump taken back. False when {@link #most} jumps came first.
+         */
+        private boolean sweep(Order way) {
+            int by = way == Order.WEST ? 1 : -1;
+            for (int i = 0; i < most + greatest - least && !Wait.stopped(reach); i++) {
+                int next = column + by;
+                // On empty ground past every column seen: whether a jump there moved anything could not be told.
+                if (i > 0 && onEmpty && (next < least || next > greatest)) return true;
+                boolean moved = jumped(way);
+                if (!moved && (next < least || next > greatest)) {
+                    // Stopped at the edge, the way back moves the content; on empty ground it moves nothing either,
+                    // and the camera is at this column again.
+                    onEmpty = !jumped(opposite(way));
+                    if (!onEmpty) {
+                        column -= by;
+                        keep();
+                    }
+                    return true;
+                }
+                column = next;
+                onEmpty = !moved;
+                if (moved) keep();
+            }
+            return false;
+        }
+
+        /** Keeps the view the game is on, unless this column of the row has one. */
+        private void keep() {
+            views.putIfAbsent(new View(column, row), crop(last, box));
+            least = Math.min(least, column);
+            greatest = Math.max(greatest, column);
+        }
+
+        /**
+         * After a row swept {@code way}: back from its empty end to the first view that shows something. Where it ends on
+         * content, or shows nothing at all, it stays.
+         */
+        private void toContent(Order way) {
+            if (!onEmpty) return;
+            int by = way == Order.WEST ? 1 : -1;
+            while (column - by >= least && column - by <= greatest && !Wait.stopped(reach)) {
+                boolean moved = jumped(opposite(way));
+                column -= by;
+                if (moved) return;
+            }
+        }
+
+        private static Order opposite(Order way) {
+            return way == Order.WEST ? Order.EAST : Order.WEST;
+        }
+
+        /** Back to the start by the jumps made, then on to its edge when that is not the view it began on. */
+        private boolean home() {
+            for (; row > 0 && !Wait.stopped(reach); row--) jumped(Order.SOUTH);
+            for (; column > 0 && !Wait.stopped(reach); column--) jumped(Order.EAST);
+            for (; column < 0 && !Wait.stopped(reach); column++) jumped(Order.WEST);
+            if (!moved(start, last, box, Axes.BOTH)) return true;
+            return back(reach, over, jump(scroll, Order.SOUTH, box), last, box, 1, Axes.BOTH)
+                    & back(reach, over, jump(scroll, Order.EAST, box), reach.look().orElse(last), box, 1, Axes.BOTH);
+        }
     }
 
     /**
