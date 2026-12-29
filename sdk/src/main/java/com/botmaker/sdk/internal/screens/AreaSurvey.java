@@ -219,12 +219,15 @@ public final class AreaSurvey {
 
         /**
          * Goes {@code way} along the row until a jump past the columns seen changes nothing, each view that changed
-         * kept, and that jump taken back. False when {@link #most} jumps came first.
+         * kept, and that jump taken back. False when the area is wider than {@link #most} jumps.
          */
         private boolean sweep(Order way) {
             int by = way == Order.WEST ? 1 : -1;
-            for (int i = 0; i < most + greatest - least && !Wait.stopped(reach); i++) {
+            // Told before the sweep: each view found widens the columns, and an area that never holds still had no end.
+            int jumps = most + greatest - least;
+            for (int i = 0; i < jumps && !Wait.stopped(reach); i++) {
                 int next = column + by;
+                if ((next < least || next > greatest) && greatest - least >= most) return false;
                 // On empty ground past every column seen: whether a jump there moved anything could not be told.
                 if (i > 0 && onEmpty && (next < least || next > greatest)) return true;
                 boolean moved = jumped(way);
@@ -276,8 +279,10 @@ public final class AreaSurvey {
             for (; column > 0 && !Wait.stopped(reach); column--) jumped(Order.EAST);
             for (; column < 0 && !Wait.stopped(reach); column++) jumped(Order.WEST);
             if (!moved(start, last, box, Axes.BOTH)) return true;
-            return back(reach, over, jump(scroll, Order.SOUTH, box), last, box, 1, Axes.BOTH)
-                    & back(reach, over, jump(scroll, Order.EAST, box), reach.look().orElse(last), box, 1, Axes.BOTH);
+            back(reach, over, jump(scroll, Order.SOUTH, box), last, box, 1, Axes.BOTH);
+            back(reach, over, jump(scroll, Order.EAST, box), reach.look().orElse(last), box, 1, Axes.BOTH);
+            // Begun part way along, an edge met on the way cost less than a jump: at the edge is not at the start.
+            return reach.look().filter(now -> !moved(start, now, box, Axes.BOTH)).isPresent();
         }
     }
 

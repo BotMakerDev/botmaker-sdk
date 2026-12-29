@@ -240,6 +240,34 @@ class AreaSurveyTest {
         assertEquals(new Point(600, 0), new Point(game.x, game.y), "back where it began");
     }
 
+    @Test
+    void aTwoWayAreaBegunPartWayAlongSaysWhetherItCameBack() {
+        for (int x : List.of(50, 150, 250)) {
+            Game game = new Game(plane(800, 800, 4));
+            game.x = x;
+            AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
+                    Axes.BOTH, 20, null);
+            assertTrue(surveyed.found(), surveyed.why());
+            assertEquals(game.x == x && game.y == 0, surveyed.back(), "from " + x + " to " + game.x + "," + game.y);
+        }
+    }
+
+    @Test
+    void aTwoWayAreaPastItsMostStopsThere() {
+        // Wider and taller than three jumps, and one whose lights change at every look, so no jump looks like its end.
+        Game wide = new Game(plane(3000, 3000, 4));
+        wide.x = 1200;
+        Game lit = new Game(plane(700, 800, 4));
+        lit.animated = true;
+        for (Game game : List.of(wide, lit)) {
+            AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
+                    Axes.BOTH, 3, null);
+            assertTrue(surveyed.found(), surveyed.why());
+            assertFalse(surveyed.ended());
+            assertTrue(surveyed.views().size() <= 16, surveyed.views().size() + " views");
+        }
+    }
+
     /**
      * An area whose box never holds still (Home's island, 2026-12-08): its end is where the content stops shifting,
      * however much a patch inside it changes, so the survey makes no more scrolls than the content needs.
