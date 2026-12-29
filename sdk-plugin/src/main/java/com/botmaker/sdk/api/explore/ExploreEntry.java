@@ -11,6 +11,7 @@ import com.botmaker.sdk.internal.explore.ExploreBudget;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.ExploreLoop;
 import com.botmaker.sdk.internal.explore.FindingKind;
+import com.botmaker.sdk.internal.explore.Foreground;
 import com.botmaker.sdk.internal.explore.Generation;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.explore.LivePlay;
@@ -82,6 +83,11 @@ final class ExploreEntry {
      * from {@code pending}. {@code first} is installed already.
      */
     private static void explore(String name, Generation first, Start start, Optional<ResumeFile> pending) {
+        if (start.budget().keepsGameRunning() && Foreground.now().target().isEmpty()) {
+            Debug.error(name + " cannot start: a game that is never closed needs its launch target, or the run cannot "
+                    + "tell the game from what comes in front of it. Pick the game in 🎮 Game.");
+            return;
+        }
         Bot.startGame();
         AtomicInteger restarts = new AtomicInteger();
         // A game the user keeps running is never force-stopped: what a restart would clear stays, and is waited on.

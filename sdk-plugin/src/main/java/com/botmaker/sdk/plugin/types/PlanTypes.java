@@ -81,7 +81,13 @@ public final class PlanTypes implements TypeHolder {
      */
     public static final DeclaredCall<Plan> PLAN_SHAPE = ComponentType.part(Plan.class)
             .writtenAsEach(Plan::of, Plan::tiers)
-            .constants(Plan.NONE);
+            .constants(Plan.NONE)
+            .builtBy((Ref.Of1<Plan.Tier[], Plan>) PlanTypes::plan);
+
+    /** {@code Plan.of} of tiers read back, none being {@code Plan.NONE}: {@code of} refuses none. */
+    private static Plan plan(Plan.Tier... tiers) {
+        return tiers.length == 0 ? Plan.NONE : Plan.of(tiers);
+    }
 
     /** {@code Plan.tier(Goals.A, Goals.B)}: goals with no order among them, each a reference to its constant. */
     public static final DeclaredCall<Plan.Tier> TIER_SHAPE = ComponentType.part(Plan.Tier.class)

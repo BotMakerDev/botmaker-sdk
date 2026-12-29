@@ -100,6 +100,14 @@ class PlanTypesTest {
                 .orElseThrow(() -> new AssertionError("read nothing of " + java));
     }
 
+    /** A new {@code Sdk.java} holds the setup plan's starting value: unspelled, no bot could be given the class. */
+    @Test
+    void noPlanIsWrittenAsItsConstant() {
+        assertEquals("Plan.NONE", GRAMMAR.write(Plan.class, Plan.NONE, NAMES).orElseThrow().source()
+                .replace(PLAN, ""));
+        assertEquals(Plan.NONE, read(Plan.class, PLAN + "Plan.NONE"));
+    }
+
     /** An interface nothing builds itself reads by the calls that build its kinds. */
     @Test
     void aRetryReadsAsTheKindItsCallBuilds() {

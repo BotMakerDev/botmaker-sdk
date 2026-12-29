@@ -512,6 +512,10 @@ public final class ExploreLoop {
     private Frontier.Entry opened;
     /** What the last door opened that is no shop, until the run went back from it; null: nothing. */
     private BehindDoor behind;
+    /** What a door opened that no restart cleared, the game being kept open: nothing is pressed on it. Null: nothing. */
+    private BehindDoor stillThere;
+    /** Whether the game is never closed ({@link ExploreBudget#keepGameRunning}): a restart then clears nothing. */
+    private boolean keepsGame;
 
     /** {@code door} opened a payment sheet, or what {@code front} refuses, in the words of {@code why}. */
     private record BehindDoor(Frontier.Entry door, Guards.Refusal front, String why) {}
@@ -729,6 +733,7 @@ public final class ExploreLoop {
     public ExploreLoop startedWith(ExploreBudget budget, DiscoverArgs discover) {
         replay.startedWith(budget, discover);
         testAccount = budget != null && budget.onTestAccount();
+        keepsGame = budget != null && budget.keepsGameRunning();
         return this;
     }
 
@@ -1212,6 +1217,10 @@ public final class ExploreLoop {
     }
 
     private boolean play() {
+        if (stillThere != null) {
+            Optional<Boolean> held = heldBehind();
+            if (held.isPresent()) return held.get();
+        }
         // Before the app is brought back: what a door opened is told while it still shows.
         if (backFromDoor(null)) return true;
         if (leftTheApp()) return true;
@@ -1635,9 +1644,7 @@ public final class ExploreLoop {
         Frontier.Entry door = opened;
         if (door == null) return false;
         Guards.Refusal front = guards.front(play.around(null, null));
-        Optional<String> why = front.refused() ? Optional.of(front.why())
-                : Door.paying(play.look(null).texts().stream().map(Stop.Text::text).toList())
-                        .map(text -> "It opened a payment sheet: \"" + text + "\".");
+        Optional<String> why = noGame(front);
         if (why.isEmpty()) return false;
         behind = new BehindDoor(door, front, why.get());
         leaveDoor(door);
@@ -1655,12 +1662,37 @@ public final class ExploreLoop {
         if (made != null) {
             emit(new ExploreEvent.Tried(door.screen(), door.press(), made, Arrival.UNKNOWN, nowMs.getAsLong()));
         }
+        BehindDoor met = behind;
         emit(new ExploreEvent.Refused(door.screen(), door.press(), front.refused() ? front.kind() : Guards.Kind.NEVER,
-                behind.why() + " The run went back and leaves " + door.press() + " to you.", nowMs.getAsLong()));
+                met.why() + (keepsGame ? " The run presses nothing on it and leaves " : " The run went back and leaves ")
+                        + door.press() + " to you.", nowMs.getAsLong()));
         behind = null;
         lastEdge = null;
         if (!front.refused() || !play.bringBack() || guards.front(play.around(null, null)).refused()) play.restart();
+        if (keepsGame) stillThere = met;
         return true;
+    }
+
+    /** Why what is shown now is no game to press on: another window in front, or a payment sheet; empty when it is one. */
+    private Optional<String> noGame(Guards.Refusal front) {
+        return front.refused() ? Optional.of(front.why())
+                : Door.paying(play.look(null).texts().stream().map(Stop.Text::text).toList())
+                        .map(text -> "It opened a payment sheet: \"" + text + "\".");
+    }
+
+    /**
+     * What the round returns while what a door opened still shows in a game that is never closed: the run stops on it
+     * for the user and presses nothing. Empty once it is gone.
+     */
+    private Optional<Boolean> heldBehind() {
+        Optional<String> why = noGame(guards.front(play.around(null, null)));
+        if (why.isEmpty()) {
+            stillThere = null;
+            return Optional.empty();
+        }
+        Frontier.Entry door = stillThere.door();
+        return Optional.of(stop(StopKind.GUARD, door.screen(), field(door.screen(), door.press()), play.look(null),
+                why.get() + " Close it: the run may not close the game.", true) != Paused.END);
     }
 
     /** Whether the closing press {@code asked} waits on the user: its own way's, else any way back by the same button. */

@@ -127,12 +127,15 @@ final class NotesTools {
     /**
      * What the crew is told of the game: the whole game's notes, those of the screens it starts on, where a bot keeps
      * them too, and those of {@code on} (null: none); blank when nothing is written.
+     *
+     * @throws IllegalStateException when the game's notes cannot be read: what they forbid is not known then
      */
     static String forCrew(StudioServices services, String on) {
         MapShape map = ScreenMapRead.written(services);
         RunRead target = readRun(services);
         List<String> said = new ArrayList<>();
-        if (target.problem() == null && target.run().notes() != null) said.add(target.run().notes().strip());
+        if (target.problem() != null) throw new IllegalStateException("The game's notes: " + target.problem());
+        if (target.run().notes() != null) said.add(target.run().notes().strip());
         String here = on == null || on.isBlank() ? null : map.named(on).orElse(null);
         map.screens().forEach((constant, screen) -> {
             if (!screen.start() && !constant.equals(here)) return;

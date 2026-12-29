@@ -233,7 +233,10 @@ public final class CoordinatorHost implements RunCompanion {
      */
     private String notes(Stop stop) {
         StudioServices of = services;
-        return of == null ? "" : FxCall.call(() -> NotesTools.forCrew(of, stop.screen()));
+        // An unknown screen has no name yet: its place says the screen it was opened from ("SHOP.refresh").
+        String on = stop.screen() != null && !stop.screen().isBlank() ? stop.screen()
+                : stop.place() == null ? null : stop.place().split("\\.", 2)[0];
+        return of == null ? "" : FxCall.call(() -> NotesTools.forCrew(of, on));
     }
 
     /** The Evaluator on the user's own client; null while no worker is started. */

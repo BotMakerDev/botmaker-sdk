@@ -2192,6 +2192,25 @@ class ExploreLoopTest {
         assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN), stops().toString());
     }
 
+    /** In a game that is never closed the sheet stays: the run stops on it for the user, and presses nothing. */
+    @Test
+    void aPaymentSheetInAGameKeptOpenHoldsTheRun() {
+        Game game = new Game();
+        game.front = new Foreground("game", "game");
+        game.frontAfterPress = new Foreground("com.android.vending", "game");
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("buyOrTrade").free(), click("other").free()));
+        journal().append(new ExploreEvent.Ranked("A", "buyOrTrade", 9, PressTag.DOOR, 0));
+        game.near = reads("Buy or trade");
+
+        toward(ScreenGraph.of(screens), game, new ExploreGoal("the shop", null), s -> s)
+                .startedWith(new ExploreBudget(30, null, null, null, null, null, true), null).run();
+
+        assertEquals(List.of("A.buyOrTrade"), game.pressed, "nothing on the sheet, nor after it");
+        assertTrue(leftToThePerson());
+        assertEquals(StopKind.GUARD, stops().getFirst().stop().kind(), stops().toString());
+    }
+
     /** A walk goes through a door too, judged at each press: open with no price, refused once one shows. */
     @Test
     void aWalkGoesThroughADoorWhileNoPriceShows() {
